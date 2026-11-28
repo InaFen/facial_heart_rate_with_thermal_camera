@@ -314,6 +314,40 @@ def _matches_individual_filter(path: Path, individual_filter: set[str] | None) -
     return any(fragment in name for fragment in individual_filter)
 
 
+def _normalize_roi_filter(
+    rois: tuple[str, ...] | str | None,
+) -> set[str] | None:
+    """Return a lowercase set of ROI names to keep, or ``None`` for all ROIs."""
+    if rois is None:
+        return None
+    if isinstance(rois, str):
+        rois = (rois,)
+    filtered = {
+        str(roi).strip().lower()
+        for roi in rois
+        if roi is not None and str(roi).strip()
+    }
+    return filtered or None
+
+
+def _matches_roi_filter(path: Path, roi_filter: set[str] | None) -> bool:
+    """Return ``True`` if the ROI stored in the result metadata matches the filter."""
+    if roi_filter is None:
+        return True
+    metadata_path = path.with_suffix(".json")
+    if metadata_path.is_file():
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    else:
+        with np.load(path, allow_pickle=False) as archive:
+            if "metadata" not in archive.files:
+                return False
+            metadata = json.loads(str(archive["metadata"].item()))
+    if not isinstance(metadata, dict):
+        return False
+    roi_name = metadata.get("roi_name")
+    return roi_name is not None and str(roi_name).strip().lower() in roi_filter
+
+
 def detect_ground_truth_peaks(
     gt_segment: np.ndarray,
     fs: float,
@@ -2171,7 +2205,8 @@ def batch_evaluate_folder_structure(
     overwrite_csv: bool = False,
     existing_entry_mode: str = "overwrite",
     gt_peak_method: str = DEFAULT_GT_PEAK_METHOD,
-    pat_time_window_limits: Dict[str, object] = {"limit_pat_window": False, "lower_pat_limit": None, "higher_pat_limit": None}
+    pat_time_window_limits: Dict[str, object] = {"limit_pat_window": False, "lower_pat_limit": None, "higher_pat_limit": None},
+    rois: tuple[str, ...] | str | None = None,
 ) -> Dict[str, object]:
     """Evaluate every npz under ``<root>/<approach>/<results_subdir>/**`` for each approach.
 
@@ -2186,6 +2221,10 @@ def batch_evaluate_folder_structure(
     matched as a case-insensitive substring of the npz filename (e.g. "Ina" for every
     Ina recording across cameras, or "Ina_20_4_3" for a single one); ``None``
     evaluates everyone.
+
+    ``rois`` optionally restricts the run to one (or more) ROI names in the npz
+    metadata (e.g. "glabella"); matching is case-insensitive and exact. ``None``
+    evaluates every ROI.
 
     ``existing_entry_mode`` controls npz files that already have a row in the
     aggregate CSV: "skip" only computes metrics for files not yet in the CSV, while
@@ -2217,6 +2256,8 @@ def batch_evaluate_folder_structure(
     # Optional individual filter: a case-insensitive substring of the npz filename
     # (e.g. "Ina" -> all Ina recordings, "Ina_20_4_3" -> one). None = all individuals.
     individual_filter = _normalize_individual_filter(individuals)
+    # Optional ROI filter: exact ROI name from the result metadata. None = all ROIs.
+    roi_filter = _normalize_roi_filter(rois)
 
     if csv_output_path is None:
         csv_output_path = root / "all_npz_metrics.csv"
@@ -2234,6 +2275,8 @@ def batch_evaluate_folder_structure(
         print(f"[metric_pipeline] Structure batch: restricting to camera(s): {sorted(camera_filter)}")
     if individual_filter is not None:
         print(f"[metric_pipeline] Structure batch: restricting to individual(s): {sorted(individual_filter)}")
+    if roi_filter is not None:
+        print(f"[metric_pipeline] Structure batch: restricting to ROI(s): {sorted(roi_filter)}")
 
     # Collect all npz files across the approach/results trees first (so the summary
     # print is meaningful and missing folders are reported clearly).
@@ -2248,6 +2291,8 @@ def batch_evaluate_folder_structure(
             found = [f for f in found if _camera_subfolder_of(f, results_dir) in camera_filter]
         if individual_filter is not None:
             found = [f for f in found if _matches_individual_filter(f, individual_filter)]
+        if roi_filter is not None:
+            found = [f for f in found if _matches_roi_filter(f, roi_filter)]
         print(f"[metric_pipeline] Structure batch: {approach}: found {len(found)} '{pattern}' file(s) under {results_dir}")
         npz_files.extend(found)
 
@@ -2330,6 +2375,10 @@ if __name__ == "__main__":
     # tuple of strings, or None for everyone. Applies to both RUN_MODEs.
     INDIVIDUALS_TO_RUN = "Julian"  # e.g. "Ina" or ("Ina", "Julian") or "Ina_20_4_3"
 
+    # Optionally restrict evaluation to one (or more) exact ROI names, e.g.
+    # "glabella" or ("glabella", "forehead"). None evaluates every ROI.
+    ROIS_TO_RUN = ("forehead", "manual_rectangle_front_view", "whole_face", "manual_rectangle", "manual_rectangle_forehead")
+
     # Shared evaluation parameters
     HARD_CODED_PATTERN = DEFAULT_PATTERN
     HARD_CODED_FLIP = False
@@ -2338,7 +2387,7 @@ if __name__ == "__main__":
     HARD_CODED_PLOT_BA = DEFAULT_PLOT_BLAND_ALTMAN
 
     # Optional restriction of the pulse arrival time to a specific time window, pat limits in ms
-    PAT_TIME_WINDOW_LIMITS = {"limit_pat_window": True, "lower_pat_limit": 100, "higher_pat_limit": 250}
+    PAT_TIME_WINDOW_LIMITS = {"limit_pat_window": True, "lower_pat_limit": 100, "higher_pat_limit": 300}
 
         # Root that contains the approach subfolders (each with a `results` dir).
     HARD_CODED_ROOT = Path("saved_results")
@@ -2355,7 +2404,8 @@ if __name__ == "__main__":
             plot_bland_altman=HARD_CODED_PLOT_BA,
             existing_entry_mode=EXISTING_ENTRY_MODE,
             gt_peak_method=GT_PEAK_METHOD,
-            pat_time_window_limits = PAT_TIME_WINDOW_LIMITS
+            pat_time_window_limits = PAT_TIME_WINDOW_LIMITS,
+            rois=ROIS_TO_RUN,
         )
     else:
         print(
