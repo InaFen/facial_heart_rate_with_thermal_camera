@@ -1732,7 +1732,7 @@ def evaluate_prediction_against_ground_truth(
             gt_peaks=gt_peaks,
             gt_matched=distance_based_f1_metrics_halved["gt_matched_distance_based"],
             title="Distance-based peak matching (halved pred peaks)",
-            f1_metrics=distance_based_f1_metrics,
+            f1_metrics=distance_based_f1_metrics_halved,
             save_path=peak_matching_halved_plot_path,
             limit_pat_window=limit_pat_window,
             lower_pat_limit=lower_pat_limit,
@@ -2367,13 +2367,13 @@ if __name__ == "__main__":
     # CAMERAS_TO_RUN to e.g. ("mwir", "vario") to evaluate only those cameras, or None
     # for all cameras.
     APPROACHES_TO_RUN = ("new_approach") #("nair_et_al", "yang_et_al", "new_approach")
-    CAMERAS_TO_RUN = ("mwir")#("mwir", "vario", "l")  # e.g. ("mwir", "vario") or None for all
+    CAMERAS_TO_RUN = ("mwir", "vario", "lepton")#("mwir", "vario", "l")  # e.g. ("mwir", "vario") or None for all
 
     # Optionally restrict the run to ONE specific individual (or a few). Matched as a
     # case-insensitive substring of the npz filename, so "Ina" runs every Ina recording
     # across cameras while "Ina_20_4_3" targets a single recording. Accepts a string, a
     # tuple of strings, or None for everyone. Applies to both RUN_MODEs.
-    INDIVIDUALS_TO_RUN = "Julian"  # e.g. "Ina" or ("Ina", "Julian") or "Ina_20_4_3"
+    INDIVIDUALS_TO_RUN = ("Julian", "Ina", "Paulo")  # e.g. "Ina" or ("Ina", "Julian") or "Ina_20_4_3"
 
     # Optionally restrict evaluation to one (or more) exact ROI names, e.g.
     # "glabella" or ("glabella", "forehead"). None evaluates every ROI.
@@ -2387,7 +2387,7 @@ if __name__ == "__main__":
     HARD_CODED_PLOT_BA = DEFAULT_PLOT_BLAND_ALTMAN
 
     # Optional restriction of the pulse arrival time to a specific time window, pat limits in ms
-    PAT_TIME_WINDOW_LIMITS = {"limit_pat_window": True, "lower_pat_limit": 100, "higher_pat_limit": 300}
+    PAT_TIME_WINDOW_LIMITS = {"limit_pat_window": True, "lower_pat_limit": 100, "higher_pat_limit": 350}
 
         # Root that contains the approach subfolders (each with a `results` dir).
     HARD_CODED_ROOT = Path("saved_results")
