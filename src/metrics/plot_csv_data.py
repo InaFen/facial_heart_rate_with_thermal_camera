@@ -1,4 +1,5 @@
 
+import os
 from typing import Optional
 import pandas as pd
 import numpy as np
@@ -50,10 +51,20 @@ def plot_metric_boxplots_per_camera(
         Horizontal jitter applied to scatter points.
     random_seed : int
         Random seed for reproducible jitter.
+
+    Participant values are normalized case-insensitively for "Ina" and "Paulo", so
+    each spelling variant shares the same color and label.
     """
 
     # Load data
     df = pd.read_csv(csv_path)
+
+    if "participant" in df.columns:
+        participant_aliases = {"ina": "Ina", "paulo": "Paulo"}
+        df["participant"] = df["participant"].map(
+            lambda value: participant_aliases.get(value.strip().casefold(), value)
+            if isinstance(value, str) else value
+        )
 
     # Filter selected ROIs
     if used_rois is not None:
@@ -223,7 +234,11 @@ def plot_metric_boxplots_per_camera(
         ax.set_xticks([1])
         ax.set_xticklabels([score_col])
         ax.set_xlim(0.5, 1.5)
-        ax.set_ylim(0, 1.05)
+        if score_col == "signal_hr_mean_abs_diff_to_gt_mean":
+            score_max = float(df[score_col].max())
+            ax.set_ylim(0, score_max if score_max > 0 else 1.0)
+        else:
+            ax.set_ylim(0, 1.05)
         ax.grid(axis="y", alpha=0.3)
 
     axes[0].set_ylabel(score_col)
@@ -321,6 +336,7 @@ def plot_metric_boxplots_per_camera(
         plt.tight_layout()
 
     # Save figure
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
     if save_path is not None:
         fig.savefig(
             save_path,
@@ -349,5 +365,17 @@ if __name__ == "__main__":
             color_by="participant",
             marker_by="roi",
             label_by="run",
+            score_col="f1_distance_based_halved"
 
         )
+
+    plot_metric_boxplots_per_camera(
+                csv_path="saved_results/all_npz_metrics.csv",
+                save_path="saved_results/new_approach/results/evaluation_csv/signal_hr_mean_abs_diff_to_gt_mean_boxplot.png",
+                used_rois=["whole_face", "manual_rectangle_front_view", "forehead", "manual_rectangle_forehead", "manual_rectangle"],
+                color_by="participant",
+                marker_by="roi",
+                label_by="run",
+                score_col="signal_hr_mean_abs_diff_to_gt_mean"
+    
+            )
