@@ -10,26 +10,59 @@ import json
 
 from metric_pipeline import evaluate_prediction_against_ground_truth, append_metrics_summary_row
 
+
 def time_shuffle_signal(
     signal: np.ndarray,
+    sampling_frequency: float,
+    block_size_seconds: float = 1.0,
     random_seed: int = 42,
 ) -> np.ndarray:
     """
-    Randomly permute the time samples of a signal.
+    Randomly permute blocks of consecutive time samples.
 
-    The signal's value distribution is preserved, but its temporal
-    structure is destroyed.
+    Parameters
+    ----------
+    signal : np.ndarray
+        Input signal (time axis = axis 0).
+    sampling_frequency : float
+        Sampling frequency in Hz.
+    block_size_seconds : float
+        Duration of each block in seconds.
+    random_seed : int
+        Random seed for reproducibility.
+
+    Returns
+    -------
+    np.ndarray
+        Block-shuffled signal.
     """
     signal = np.asarray(signal)
 
-    rng = np.random.default_rng(random_seed)
-    shuffled_signal = signal.copy()
+    # Convert block duration from seconds to samples
+    block_size = int(round(block_size_seconds * sampling_frequency))
 
-    # Shuffle along the time axis (axis 0).
-    permutation = rng.permutation(len(signal))
-    shuffled_signal = shuffled_signal[permutation]
+    if block_size < 1:
+        raise ValueError("Block size must be at least one sample.")
+
+    rng = np.random.default_rng(random_seed)
+
+    # Divide signal into consecutive blocks
+    blocks = [
+        signal[i:i + block_size]
+        for i in range(0, len(signal), block_size)
+    ]
+
+    # Randomly permute the blocks
+    permutation = rng.permutation(len(blocks))
+
+    # Concatenate blocks in shuffled order
+    shuffled_signal = np.concatenate(
+        [blocks[i] for i in permutation],
+        axis=0
+    )
 
     return shuffled_signal
+
 
 
 def plot_original_vs_shuffled_signal(
@@ -112,9 +145,21 @@ def evaluate_time_shuffled_signal(
 
     # Extract and shuffle predicted signal
     predicted_signal = shuffled_data["predicted_signal"]
+    metadata = shuffled_data.get("metadata")
+    if isinstance(metadata, np.ndarray) and metadata.ndim == 0:
+        metadata = metadata.item()
+    if isinstance(metadata, bytes):
+        metadata = metadata.decode("utf-8")
+    if isinstance(metadata, str):
+        metadata = json.loads(metadata)
+    if not isinstance(metadata, dict) or metadata.get("fps") is None:
+        raise ValueError("Original NPZ metadata must include 'fps' (predicted sampling frequency).")
+    sampling_frequency = float(metadata["fps"])
 
     shuffled_data["predicted_signal"] = time_shuffle_signal(
         predicted_signal,
+        sampling_frequency=sampling_frequency,
+        block_size_seconds=4.0,
         random_seed=random_seed,
     )
 
