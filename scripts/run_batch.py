@@ -89,10 +89,15 @@ YANG_VARIO_INDIVIDUAL_OVERRIDES = {
 # new_approach: per-camera spatial Gaussian + temporal bandpass settings. Passed
 # to main_new_approach.py via NEW_APPROACH_* env vars (override the in-script
 # defaults). Tune per camera (resolution / fps) as needed.
-NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA = {
+NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA_STANDARD = {
 	"lepton": {"gaussian_kernel_size": 3, "lowcut_bandpass": 0.85, "highcut_bandpass": 4.3, "order_bandpass": 2},
 	"vario": {"gaussian_kernel_size": 5, "lowcut_bandpass": 0.92, "highcut_bandpass": 10.0, "order_bandpass": 2},
 	"mwir": {"gaussian_kernel_size": 9, "lowcut_bandpass": 0.86, "highcut_bandpass": 10.0, "order_bandpass": 2},
+}
+NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA = {
+	"lepton": {"gaussian_kernel_size": 3, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
+	"vario": {"gaussian_kernel_size": 5, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
+	"mwir": {"gaussian_kernel_size": 9, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
 }
 
 # new_approach: per-ROI sub-ROI grid size (rows; columns are set equal to rows).
@@ -639,7 +644,7 @@ def run_combination(
 	# mix with real batch_runs data.
 	batch_root_name = "visualization_runs" if run_for_visualization else "batch_runs"
 	output_root = (
-		PROJECT_ROOT / "saved_results" / output_subdir / batch_root_name / camera / sanitize_name(roi_name)
+		PROJECT_ROOT / "saved_results_yang_et_al_bandpass" / output_subdir / batch_root_name / camera / sanitize_name(roi_name)
 	)
 
 	# Validate paths
@@ -761,19 +766,19 @@ def main() -> int:
 	# The batch runs for every combination of pipeline x camera x ROI config below.
 	# Put a single entry in a list to run just one (previous behaviour).
 	pipelines = ["new"]              # any of "yang", "nair", "new"
-	cameras = ["mwir"]#, "vario", "lepton"]               # any of "lepton", "vario", "mwir" (None = pipeline default)
+	cameras = ["mwir", "vario", "lepton"]               # any of "lepton", "vario", "mwir" (None = pipeline default)
 	# Restrict the batch to specific individual(s): any of "ina", "julian", "paulo".
 	# None (or []) processes every individual. Matched case-insensitively against each
 	# CSV row's `person` column, e.g. individuals = ["paulo"] or ["ina", "julian"].
-	individuals = ["ina"]  # None or list of individual names to include (matched against CSV `person` column)
+	individuals = ["ina", "julian", "paulo"]  # None or list of individual names to include (matched against CSV `person` column)
 	# Each ROI config pairs a roi_name with its used_rois list; the batch runs each.
 	roi_configs = [
 		#{"roi_name": "tracker", "used_rois": ["forehead"]},
 		#{"roi_name": "dlib", "used_rois": ["forehead"]},
 		{"roi_name": "forehead", "used_rois": ["forehead"]},
-		{"roi_name": "glabella", "used_rois": ["glabella"]},
-		{"roi_name": "left_forehead", "used_rois": ["left_forehead"]},
-		{"roi_name": "right_forehead", "used_rois": ["right_forehead"]},
+		#{"roi_name": "glabella", "used_rois": ["glabella"]},
+		#{"roi_name": "left_forehead", "used_rois": ["left_forehead"]},
+		#{"roi_name": "right_forehead", "used_rois": ["right_forehead"]},
 		{"roi_name": "whole_face", "used_rois": ["whole_face"]},
 		{"roi_name": "manual_rectangle", "used_rois": ["forehead"]}, # side view
 		{"roi_name": "manual_rectangle_forehead", "used_rois": ["forehead"]}, # side view
@@ -802,7 +807,7 @@ def main() -> int:
 	# diagnostic images/plots are produced (ROI overlays, Gaussian/bandpass
 	# before-vs-after), CSV metrics aggregation is skipped, and outputs always
 	# regenerate (no caching).
-	run_for_visualization = True
+	run_for_visualization = False
 	# ===== END CONFIGURATION =====
 
 	# A redraw triggered by overwrite_manual_roi_masks should happen only once per
