@@ -11,21 +11,21 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 from datetime import datetime
 
-from utils import generate_ppg_signal, extract_curve
+from src.approaches.nair_et_al.utils.utils_hr_detection import generate_ppg_signal, extract_curve
 from src.approaches.new_approach.classes.user_input import Config
 
 project_root = "/home/arbeit/Dokumente/master_thesis/"
 sys.path.insert(0, project_root)
 
 from src.approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
-from src.approaches.new_approach.utils_pixels import maybe_split_single_roi_and_save_overlay
+from src.approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
 from src.approaches.new_approach.utils_water_experiment import (
 	load_high_temp_bands,
 	shade_high_temp_bands,
 	get_water_timestamps_path,
 )
-from src.approaches.yang_et_al.utils_post_processing import apply_butterworth_bandpass_filter
-from src.approaches.yang_et_al.utils_ground_truth import (
+from src.approaches.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
+from src.approaches.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,
 	get_ground_truth_segment
 )

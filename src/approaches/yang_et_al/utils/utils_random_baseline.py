@@ -1,19 +1,19 @@
 import numpy as np
 
-from src.approaches.yang_et_al.utils_plotting import (
+from src.approaches.yang_et_al.utils.utils_plotting import (
 	plot_flattened_signal_each_roi,
 	plot_original_vs_denoised,
 	plot_denoised_signal_unflat,
 	plot_principal_components_in_seperate_plots,
 	plot_chosen_component,
 )
-from src.approaches.yang_et_al.utils_post_processing import (
+from src.approaches.yang_et_al.utils.utils_post_processing import (
 	pca,
 	apply_butterworth_bandpass_filter,
 	transform_flatten_signal_to_original_shape,
 	find_most_periodic_pca_component,
 )
-from src.approaches.yang_et_al.utils_spatial_temporal_graph import denoise_via_laplacian
+from src.approaches.yang_et_al.utils.utils_spatial_temporal_graph import denoise_via_laplacian
 
 
 def run_random_baseline(

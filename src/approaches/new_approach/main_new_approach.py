@@ -27,13 +27,13 @@ from src.approaches.new_approach.utils.utils_landmark_detection import (
     _parse_asc_file,
     load_gray_frame,
 )
-from src.approaches.new_approach.utils_pixels import compute_subroi_means, write_subrois_video, plot_subroi_means, bandpass_subroi_means, plot_subroi_psds, select_best_subroi, save_subroi_overlay_with_highlight, compute_subroi_location_info, save_roi_overlay_green, save_first_frame_of_video, save_gaussian_before_after_first_frame, plot_subroi_signals_before_after_bandpass
+from src.approaches.new_approach.utils.utils_pixels import compute_subroi_means, write_subrois_video, plot_subroi_means, bandpass_subroi_means, plot_subroi_psds, select_best_subroi, save_subroi_overlay_with_highlight, compute_subroi_location_info, save_roi_overlay_green, save_first_frame_of_video, save_gaussian_before_after_first_frame, plot_subroi_signals_before_after_bandpass
 from src.approaches.new_approach.utils_water_experiment import (
     compute_high_temp_bands,
     save_water_timestamps,
     shade_high_temp_bands,
 )
-from src.approaches.yang_et_al.utils_ground_truth import (
+from src.approaches.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,
 	get_ground_truth_segment
 )

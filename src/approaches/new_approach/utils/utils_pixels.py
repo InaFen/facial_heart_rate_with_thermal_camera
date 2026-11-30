@@ -6,7 +6,7 @@ import cv2
 import matplotlib.pyplot as plt
 from scipy.signal import welch, find_peaks
 
-from src.approaches.yang_et_al.utils_post_processing import apply_butterworth_bandpass_filter
+from src.approaches.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
 
 
 def compute_subroi_means(frame_values_list: list[np.ndarray], coords_per_frame: list[np.ndarray], n_frames: int, n_cells: int, SUBROI_GRID_ROWS: int, SUBROI_GRID_COLS: int) -> np.ndarray:

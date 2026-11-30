@@ -21,11 +21,11 @@ from src.approaches.new_approach.utils.utils_landmark_detection import (
     write_roi_tracked_video_from_gray_frames,
     split_manual_roi_into_subrois
 )
-from src.approaches.nair_et_al.helpers_landmark_detection import (
+from src.approaches.nair_et_al.utils.utils_landmark_detection import (
     apply_dlib_to_thermal_video,
 )
 from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-from src.approaches.yang_et_al.utils_face_tracking import track_face
+from src.approaches.yang_et_al.utils.utils_face_tracking import track_face
 
 
 # Top forehead landmarks (left side: 103/67/109, center: 10, right side: 338/297/332).
