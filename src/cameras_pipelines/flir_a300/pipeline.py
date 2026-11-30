@@ -22,7 +22,7 @@ from utils_subrois import (
 PROJECT_ROOT = "/home/arbeit/Dokumente/master_thesis/"
 sys.path.insert(0, PROJECT_ROOT)
 
-from src.approaches.new_approach.utils.utils_add_ground_truth import load_ground_truth_signal_and_fs
+from src.hr_detection_approaches.new_approach.utils.utils_add_ground_truth import load_ground_truth_signal_and_fs
 
 
 def select_roi_frame_csv(file_for_roi: Path, start_frame_index: int) -> Path:

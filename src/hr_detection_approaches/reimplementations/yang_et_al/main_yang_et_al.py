@@ -9,7 +9,7 @@ from datetime import datetime
 import numpy as np
 import yaml
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 RUN_BATCH_CONFIG_PATH = PROJECT_ROOT / "scripts" / "run_batch_config.yaml"
@@ -17,21 +17,21 @@ with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
 	RUN_BATCH_CONFIG = yaml.safe_load(handle)
 YANG_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["yang"]["settings"]
 
-from src.approaches.yang_et_al.utils.utils_face_tracking import track_face, filter_out_pixels_below_threshold_in_roi_pixel_data, save_threshold_snapshot
-from src.approaches.yang_et_al.utils.utils_spatial_temporal_graph import build_block_features_from_roi_pixel_data, build_spatiotemporal_graph, add_centroids_to_roi_data, denoise_via_laplacian
-from src.approaches.yang_et_al.utils.utils_plotting import plot_signal_each_roi_seperately, plot_flattened_signal_each_roi, plot_denoised_signal_unflat, plot_original_vs_denoised, plot_principal_components_in_seperate_plots, plot_chosen_component
-from src.approaches.yang_et_al.utils.utils_post_processing import pca, apply_butterworth_bandpass_filter, transform_flatten_signal_to_original_shape, find_most_periodic_pca_component
-from src.approaches.yang_et_al.utils.utils_ground_truth import (
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_face_tracking import track_face, filter_out_pixels_below_threshold_in_roi_pixel_data, save_threshold_snapshot
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_spatial_temporal_graph import build_block_features_from_roi_pixel_data, build_spatiotemporal_graph, add_centroids_to_roi_data, denoise_via_laplacian
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_plotting import plot_signal_each_roi_seperately, plot_flattened_signal_each_roi, plot_denoised_signal_unflat, plot_original_vs_denoised, plot_principal_components_in_seperate_plots, plot_chosen_component
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import pca, apply_butterworth_bandpass_filter, transform_flatten_signal_to_original_shape, find_most_periodic_pca_component
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,
 	get_ground_truth_segment,
 	detect_peaks_in_signal,
 	mean_hr_from_peak_times,
 )
-from src.approaches.yang_et_al.utils.utils_random_baseline import run_random_baseline
-from src.approaches.new_approach.classes.user_input import Config
-from src.approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
-from src.approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
-from src.approaches.new_approach.utils.utils_water_experiment import (
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_random_baseline import run_random_baseline
+from src.hr_detection_approaches.new_approach.classes.user_input import Config
+from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
+from src.hr_detection_approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
+from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import (
 	load_high_temp_bands,
 	get_water_timestamps_path,
 )

@@ -6,8 +6,8 @@ import os
 import re
 from pathlib import Path
 from typing import List, Dict
-from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-from src.approaches.new_approach.utils.utils_manual_roi_selection import (
+from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from src.hr_detection_approaches.new_approach.utils.utils_manual_roi_selection import (
     select_roi_geometry,
     build_manual_roi_mask,
     save_selection_overlay,
@@ -787,7 +787,7 @@ def apply_roi_masks_to_gray_frames(
         roi_pixel_data: list (per frame) of dicts {roi_name: {"coords", "values", "mean_value"}}
     """
     # Import extension function here to avoid circular imports
-    from src.approaches.new_approach.pipelines.get_roi_data import (
+    from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import (
         extend_forehead_roi_upward,
         is_forehead_roi,
     )

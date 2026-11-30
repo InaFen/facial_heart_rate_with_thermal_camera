@@ -38,7 +38,7 @@ from matplotlib.patches import Patch
 from scipy import stats
 
 try:
-    from src.approaches.yang_et_al.utils_ground_truth import (
+    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
         load_ground_truth_signal,
         get_ground_truth_segment,
         detect_peaks_in_signal,
@@ -47,7 +47,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - allows running the file directly
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from src.approaches.yang_et_al.utils_ground_truth import (
+    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
         load_ground_truth_signal,
         get_ground_truth_segment,
         detect_peaks_in_signal,

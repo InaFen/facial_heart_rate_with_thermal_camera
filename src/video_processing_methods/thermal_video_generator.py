@@ -20,7 +20,7 @@ import numpy as np
 PROJECT_ROOT = "/home/arbeit/Dokumente/master_thesis/"
 sys.path.insert(0, PROJECT_ROOT)
 
-from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 
 
 

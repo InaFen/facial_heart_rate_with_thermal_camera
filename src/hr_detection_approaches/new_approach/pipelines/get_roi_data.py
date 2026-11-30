@@ -5,8 +5,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 import yaml
-from src.approaches.new_approach.classes.user_input import Config
-from src.approaches.new_approach.utils.utils_landmark_detection import (
+from src.hr_detection_approaches.new_approach.classes.user_input import Config
+from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
     apply_facemesh_to_thermal_video,
     apply_roi_masks_to_video,
     plot_roi_mean_signals,
@@ -22,11 +22,11 @@ from src.approaches.new_approach.utils.utils_landmark_detection import (
     write_roi_tracked_video_from_gray_frames,
     split_manual_roi_into_subrois
 )
-from src.approaches.nair_et_al.utils.utils_landmark_detection import (
+from src.hr_detection_approaches.reimplementations.nair_et_al.utils.utils_landmark_detection import (
     apply_dlib_to_thermal_video,
 )
-from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-from src.approaches.yang_et_al.utils.utils_face_tracking import track_face
+from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_face_tracking import track_face
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]

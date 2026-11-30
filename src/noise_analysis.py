@@ -47,14 +47,14 @@ except ImportError:  # pragma: no cover - allows running the file directly
 	from cameras_pipelines.mwir.data_extraction import extract_thermal_data
 
 try:
-	from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+	from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 	from src.video_processing_methods.gray_file_methods import read_lepton35_gray
 except ImportError:  # pragma: no cover - allows running the file directly
 	import sys
 	# Add project root (parent of `src`) so `import src...` works when running file directly
 	project_root = Path(__file__).resolve().parents[1]
 	sys.path.insert(0, str(project_root))
-	from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+	from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 	from src.video_processing_methods.gray_file_methods import read_lepton35_gray
 
 

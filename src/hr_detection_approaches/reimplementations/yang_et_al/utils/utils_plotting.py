@@ -3,8 +3,8 @@ import numpy as np
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-from src.approaches.yang_et_al.utils.utils_post_processing import transform_flatten_signal_to_original_shape
-from src.approaches.new_approach.utils.utils_water_experiment import shade_high_temp_bands
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import transform_flatten_signal_to_original_shape
+from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import shade_high_temp_bands
 
 def _save_or_show_plot(fig, save_path=None, plot_name="plot"):
     """Helper function to save plot to file or display it.

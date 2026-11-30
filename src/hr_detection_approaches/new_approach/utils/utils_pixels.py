@@ -6,7 +6,7 @@ import cv2
 import matplotlib.pyplot as plt
 from scipy.signal import welch, find_peaks
 
-from src.approaches.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
 
 
 def compute_subroi_means(frame_values_list: list[np.ndarray], coords_per_frame: list[np.ndarray], n_frames: int, n_cells: int, SUBROI_GRID_ROWS: int, SUBROI_GRID_COLS: int) -> np.ndarray:
@@ -507,8 +507,8 @@ def load_overlay_source_frames(configs, src_start_frame: int, src_end_frame: int
     restricted to ``[src_start_frame, src_end_frame)``. Imports the gray/asc
     helpers lazily to avoid import cycles.
     """
-    from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-    from src.approaches.new_approach.utils.utils_landmark_detection import (
+    from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+    from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
         _asc_to_kelvin_x100,
         _parse_asc_file,
         load_gray_frame,

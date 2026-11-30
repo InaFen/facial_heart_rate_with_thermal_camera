@@ -7,7 +7,7 @@ from pathlib import Path
 project_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(project_root))
 
-from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 
 
 def load_fps_from_config(config_path: Path) -> float | None:
@@ -46,8 +46,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--config",
-        default="src/approaches/new_approach/configs.json",
-        help="Config file used to read fps if not provided.",
+        default=None,
+        help="Optional JSON config used to read fps if not provided.",
     )
     args = parser.parse_args()
 
@@ -56,7 +56,7 @@ def main() -> None:
         raise FileNotFoundError(f"Gray directory not found: {gray_dir}")
 
     fps = args.fps
-    if fps is None:
+    if fps is None and args.config:
         fps = load_fps_from_config(Path(args.config))
 
     first_index, seconds = find_first_interpolation_seconds(gray_dir, fps)

@@ -737,8 +737,8 @@ def save_threshold_snapshot(
     """
     # Imported here to avoid a module-level dependency on the new_approach utils.
     import os
-    from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-    from src.approaches.new_approach.utils.utils_landmark_detection import (
+    from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+    from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
         _asc_to_kelvin_x100,
         _parse_asc_file,
         load_gray_frame,
