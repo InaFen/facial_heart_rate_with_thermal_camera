@@ -843,11 +843,9 @@ if configs.timespan_signal_to_look_at is not None:
 
 # Save results at end of pipeline
 try:
-    # Directory for saved results inside project, grouped per camera
-    # (e.g. saved_results/nair_et_al/results/vario). The camera name is provided
-    # by run_batch via the CAMERA_NAME env var; falls back to "unknown".
-    camera_name = os.environ.get("CAMERA_NAME", "unknown") or "unknown"
-    save_root = Path(project_root) / "saved_results" / "new_approach" / "results" / camera_name
+    # run_batch provides this directory for per-run plots; save the result files
+    # alongside them. Standalone runs use DEFAULT_OUTPUT_ROOT.
+    save_root = output_root
     save_root.mkdir(parents=True, exist_ok=True)
 
     # Build descriptive filename: signalName_roiName_timespan
@@ -869,7 +867,7 @@ try:
     save_file = save_root / f"{safe_base}.npz"
 
     metadata = {
-        "pipeline": "nair_et_al",
+        "pipeline": "new_approach",
         "path_signal": getattr(configs, "path_gray_frames", ""),
         "path_ground_truth": getattr(configs, "path_ground_truth", ""),
         "timespan_signal_to_look_at": getattr(configs, "timespan_signal_to_look_at", None),
