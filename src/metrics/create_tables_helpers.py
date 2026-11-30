@@ -233,23 +233,6 @@ def _experiment_label(
     return f"Participant {participant}, {view}, {region}, manual, {phase} sport"
 
 
-def _participant_sport_label(plots_folder: str) -> Optional[str]:
-    """Return 'Participant x, experiment y, before/after sport' (or ``None``).
-
-    Used for the all-approaches table. Unlike :func:`_experiment_label` this omits the
-    view / region / manual tokens, because that table reports the ROI in its own column
-    and spans many ROIs. The experiment number (1..4) is included so each recording gets a
-    unique label: two experiments share a phase (experiments 1 and 2 are *before sport*,
-    experiments 3 and 4 are *after sport*), so the phase alone would label two rows alike.
-    """
-    parsed = _parse_participant_experiment(plots_folder)
-    if parsed is None:
-        return None
-    participant, experiment = parsed
-    phase = "before" if experiment in (1, 2) else "after"
-    return f"Participant {participant}, experiment {experiment}, {phase} sport"
-
-
 # Trailing time-segment token of a plots_folder leaf, e.g. "_30_00-50_00s".
 _TIME_SEGMENT_RE = re.compile(r"_\d+_\d+-\d+_\d+s$")
 

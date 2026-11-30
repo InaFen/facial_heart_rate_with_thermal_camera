@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-from typing import List, Tuple
 
 from utils_data_extraction import extract_frame_number_from_csv, read_thermal_csv
 

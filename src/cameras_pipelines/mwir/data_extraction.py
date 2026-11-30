@@ -89,38 +89,6 @@ def display_thermal_image(thermal_data, title="Thermal Image", cmap='hot', show_
     plt.show()
 
 
-def save_thermal_image(thermal_data, output_path, title="Thermal Image", cmap='hot', show_colorbar=True, dpi=100):
-    """
-    Save thermal data as an image file.
-    
-    Args:
-        thermal_data (np.ndarray): 2D array of temperature values (512x640)
-        output_path (str): Path where to save the image (e.g., 'thermal_image.png')
-        title (str): Title for the image. Default: "Thermal Image"
-        cmap (str): Colormap name. Default: 'hot'
-        show_colorbar (bool): Whether to include a colorbar. Default: True
-        dpi (int): Resolution in dots per inch. Default: 100
-        
-    Returns:
-        None (saves image to file)
-    """
-    plt.figure(figsize=(12, 8), dpi=dpi)
-    
-    # Display the thermal data as an image
-    im = plt.imshow(thermal_data, cmap=cmap, aspect='auto', origin='upper')
-    
-    plt.title(title, fontsize=14, fontweight='bold')
-    plt.xlabel('X Pixel', fontsize=12)
-    plt.ylabel('Y Pixel', fontsize=12)
-    
-    if show_colorbar:
-        cbar = plt.colorbar(im, label='Temperature (°C)', pad=0.02)
-    
-    plt.tight_layout()
-    plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-    print(f"Image saved to: {output_path}")
-    plt.close()
-
 if __name__ == "__main__":
     # Example usage
     filepath = "/mnt/wwn-0x50000398325009f6-part1/Masterarbeit/LWIR/Daten/Julian/Julian1/julian_1_0001_001.asc"

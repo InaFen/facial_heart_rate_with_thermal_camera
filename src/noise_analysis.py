@@ -18,7 +18,6 @@ Multiply by 1000 to get mK.
 
 from __future__ import annotations
 
-import os
 import sys
 import warnings
 from contextlib import contextmanager
@@ -29,7 +28,7 @@ from typing import Sequence
 import matplotlib
 
 
-SHOW_PLOTS_IN_BROWSER = True#os.environ.get("NOISE_ANALYSIS_SHOW_PLOTS", "").strip().lower() in {"1", "true", "yes", "on"}
+SHOW_PLOTS_IN_BROWSER = True
 if SHOW_PLOTS_IN_BROWSER:
 	try:
 		matplotlib.use("webagg")
@@ -94,15 +93,6 @@ def tee_stdout_to_file(log_path: Path):
 		sys.stdout = original_stdout
 		sys.stderr = original_stderr
 		log_file.close()
-
-
-def load_thermal_frames(filepaths: Sequence[str | Path]) -> np.ndarray:
-	"""Load MWIR ASC files and stack them into a 3D array."""
-	frames = [extract_thermal_data(str(filepath)) for filepath in filepaths]
-	if not frames:
-		raise ValueError("No ASC files were provided.")
-	print("Frames loaded")
-	return np.stack(frames, axis=0)
 
 
 def extract_thermal_data_vario(filepath: str | Path) -> np.ndarray:
@@ -483,21 +473,6 @@ def plot_all_pixels_histogram(
 	fig.subplots_adjust(bottom=0.22)
 	fig.text(0.5, 0.03, summary_text, ha="center", va="bottom", fontsize=10)
 	_finalize_figure(fig, save_path)
-
-
-def plot_all_pixels_qq(
-	thermal_frames: np.ndarray,
-	title: str = "Q-Q Plot of All Pixel Values",
-	save_path: str | Path | None = None,
-) -> None:
-	"""Plot a Q-Q plot to assess normality of pixel values across all frames."""
-	all_values = np.asarray(thermal_frames, dtype=np.float32).ravel()
-	fig, ax = plt.subplots(figsize=(6, 6))
-	stats.probplot(all_values, dist="norm", plot=ax)
-	ax.set_title(title)
-	plt.tight_layout()
-	_finalize_figure(fig, save_path)
-	
 
 
 def plot_single_frame_heatmap(
@@ -884,7 +859,6 @@ def main() -> None:
 	recursive = False
 	roi: tuple[int, int, int, int] | None = None
 	plot_histogram = True
-	plot_qq = False
 	plot_one_frame_heatmap = True
 	plot_neighbor_correlation_heatmap_enabled = True
 	plot_roi_fft = True

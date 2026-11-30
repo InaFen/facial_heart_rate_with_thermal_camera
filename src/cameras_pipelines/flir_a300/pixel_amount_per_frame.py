@@ -4,7 +4,7 @@ import csv
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List
+from typing import List
 
 
 @dataclass(frozen=True)
@@ -26,17 +26,6 @@ def extract_frame_number_from_csv(file_path: Path) -> int:
 		raise ValueError(f"Could not extract frame number from filename: {file_path.name}")
 	return int(match.group(1))
 
-
-
-def extract_pixel_count_from_csv(file_path: Path) -> int:
-	# Count the number of values in the CSV file
-	count = 0
-	with file_path.open("r", encoding="utf-8") as f:
-		for line in f:
-			if line.strip() == "" or "=" in line:
-				continue
-			count += len([val for val in line.strip().split(",") if val])
-	return count
 
 
 def extract_mean_temperature_and_pixel_count_from_csv(frame_number: int, folder: Path, threshold: float | None = None) -> float:

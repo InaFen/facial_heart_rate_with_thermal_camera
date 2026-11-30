@@ -622,33 +622,6 @@ def extract_thermal_signal_over_time(
 	raise ValueError(f"Unsupported reducer: {reducer}")
 
 
-def plot_thermal_signal_over_time(
-	signal: np.ndarray,
-	fps: float | None = None,
-	title: str = "Thermal Signal Over Time",
-) -> None:
-	"""Plot thermal signal over frame index or time in seconds."""
-	signal = np.asarray(signal, dtype=np.float32)
-	if signal.ndim != 1:
-		raise ValueError(f"Expected 1D signal, got shape {signal.shape}")
-
-	if fps is not None and fps > 0:
-		x = np.arange(signal.size, dtype=np.float32) / float(fps)
-		x_label = "Time (s)"
-	else:
-		x = np.arange(signal.size, dtype=np.int32)
-		x_label = "Frame Index"
-
-	plt.figure(figsize=(12, 5))
-	plt.plot(x, signal, linewidth=1.5)
-	plt.title(title)
-	plt.xlabel(x_label)
-	plt.ylabel("Temperature (°C)")
-	plt.grid(alpha=0.3)
-	plt.tight_layout()
-	plt.show()
-
-
 def plot_averaged_vs_non_averaged_signals(
 	non_averaged_signal: np.ndarray,
 	non_averaged_fps: float,

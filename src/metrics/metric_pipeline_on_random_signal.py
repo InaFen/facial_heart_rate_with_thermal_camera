@@ -1,14 +1,12 @@
 import numpy as np
 import os
-import numpy as np
-import tempfile
 import zlib
 from pathlib import Path
 import matplotlib.pyplot as plt
 import json
 
 
-from metric_pipeline import evaluate_prediction_against_ground_truth, append_metrics_summary_row
+from metric_pipeline import evaluate_prediction_against_ground_truth
 
 
 def time_shuffle_signal(

@@ -1,5 +1,5 @@
 
-from typing import Tuple, Dict, Optional
+from typing import Dict, Optional
 import csv
 import os
 from datetime import datetime, timezone
