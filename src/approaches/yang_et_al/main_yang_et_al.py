@@ -31,7 +31,7 @@ from src.approaches.yang_et_al.utils.utils_random_baseline import run_random_bas
 from src.approaches.new_approach.classes.user_input import Config
 from src.approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
 from src.approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
-from src.approaches.new_approach.utils_water_experiment import (
+from src.approaches.new_approach.utils.utils_water_experiment import (
 	load_high_temp_bands,
 	get_water_timestamps_path,
 )
