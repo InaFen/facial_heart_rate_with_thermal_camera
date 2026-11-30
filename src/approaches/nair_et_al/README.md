@@ -7,5 +7,9 @@ Please note that this is a reimplementation based on the information given in th
 It might differ from the original implementation.
 
 # Run
-1. Adapt configurations in src/approaches/nair_et_al/configs_nair_et_al.yaml
-2. Run src/approaches/nair_et_al/main_nair_et_al.py
+1. Set `batch.pipelines` to `[nair]` and configure Nair settings in `scripts/run_batch_config.yaml`.
+2. Run the unified batch runner with `python scripts/run_batch.py`.
+
+The batch runner generates a per-recording config from the inline Nair template
+in `scripts/run_batch_config.yaml`. Run the Nair entry point through the batch
+runner so it receives that generated config.

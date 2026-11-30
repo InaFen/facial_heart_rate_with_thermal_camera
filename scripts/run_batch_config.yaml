@@ -8,12 +8,38 @@ pipelines:
     output_subdir: yang_et_al
     generated_config_name: configs_yang_et_al.generated.yaml
   nair:
-    template_config: src/approaches/nair_et_al/configs_nair_et_al.yaml
     main_script: src/approaches/nair_et_al/main_nair_et_al.py
     config_env_var: NAIR_CONFIG_PATH
     plots_env_var: NAIR_PLOTS_SAVE_DIR
     output_subdir: nair_et_al
-    generated_config_name: configs_nair_et_al.generated.yaml
+    template_config_data:
+      paths: {}
+      processing:
+        overwrite_existing_files: true
+        plot_steps: true
+        bandpass_lowcut: 0.4
+        bandpass_highcut: 4.0
+        bandpass_order: 5
+        use_ema: true
+        ema_alpha: 0.15
+      timing: {}
+    settings:
+      apply_dlib_landmark_detection: true
+      stft_window_size: 64
+      stft_overlap: 56
+      smoothness_penalty: 0.1
+      normal_hr_freq: 1.3
+      water_experiment: true
+      plot_dpi: 200
+      subroi_grid_rows_by_roi:
+        forehead: 3
+        left_forehead: 2
+        right_forehead: 2
+        glabella: 2
+        manual_rectangle_front_view: 6
+        manual_rectangle: 2
+        manual_rectangle_forehead: 2
+        roi_signal_water: 2
   new:
     template_config: src/approaches/new_approach/configs_new_approach.yaml
     main_script: src/approaches/new_approach/main_new_approach.py
@@ -27,6 +53,8 @@ paths:
   batch_reports_dir: saved_results/batch_reports
   experiments_info_dir: experiments/experiments_info
   batch_output_dir: saved_results_yang_et_al_bandpass
+  nair_default_plots_dir: saved_results/nair_et_al/plots
+  nair_results_dir: saved_results/nair_et_al/results
 
 track_face_settings_by_camera:
   lepton:

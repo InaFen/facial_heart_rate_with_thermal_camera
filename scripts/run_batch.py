@@ -511,7 +511,7 @@ def run_combination(
 		return ([(combo_label, f"unknown pipeline {pipeline!r}", "")], [], 0)
 
 	cfg = pipeline_config[pipeline]
-	template_config_path = project_path(cfg["template_config"])
+	template_config_path = project_path(cfg["template_config"]) if cfg.get("template_config") else None
 	main_script_path = project_path(cfg["main_script"])
 	config_env_var = cfg["config_env_var"]
 	plots_env_var = cfg["plots_env_var"]
@@ -558,16 +558,23 @@ def run_combination(
 	if not csv_path.exists():
 		print(f"Error: CSV not found: {csv_path}")
 		return ([(combo_label, f"CSV not found: {csv_path}", "")], [], 0)
-	if not template_config_path.exists():
+	if template_config_path is not None and not template_config_path.exists():
 		print(f"Error: Template config not found: {template_config_path}")
 		return ([(combo_label, f"template config not found: {template_config_path}", "")], [], 0)
+	if template_config_path is None and not isinstance(cfg.get("template_config_data"), dict):
+		message = f"No template config path or inline template data configured for pipeline {pipeline!r}"
+		print(f"Error: {message}")
+		return ([(combo_label, message, "")], [], 0)
 	if not main_script_path.exists():
 		print(f"Error: Main script not found: {main_script_path}")
 		return ([(combo_label, f"main script not found: {main_script_path}", "")], [], 0)
 
 	# Load template config
-	with open(template_config_path, "r", encoding="utf-8") as handle:
-		template_config = yaml.safe_load(handle)
+	if template_config_path is not None:
+		with open(template_config_path, "r", encoding="utf-8") as handle:
+			template_config = yaml.safe_load(handle)
+	else:
+		template_config = deepcopy(cfg["template_config_data"])
 
 	# Get the rows for the selected area from CSV (temple for manual ROI, else face)
 	face_rows = iter_face_rows(csv_path, area=area_filter)

@@ -10,13 +10,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from pathlib import Path
 from datetime import datetime
+import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+RUN_BATCH_CONFIG_PATH = PROJECT_ROOT / "scripts" / "run_batch_config.yaml"
+with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
+    RUN_BATCH_CONFIG = yaml.safe_load(handle)
+NAIR_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["nair"]["settings"]
 
 from src.approaches.nair_et_al.utils.utils_hr_detection import generate_ppg_signal, extract_curve
 from src.approaches.new_approach.classes.user_input import Config
-
-project_root = "/home/arbeit/Dokumente/master_thesis/"
-sys.path.insert(0, project_root)
-
 from src.approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
 from src.approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
 from src.approaches.new_approach.utils_water_experiment import (
@@ -30,16 +35,22 @@ from src.approaches.yang_et_al.utils.utils_ground_truth import (
 	get_ground_truth_segment
 )
 
-CONFIGS_PATH = os.environ.get("NAIR_CONFIG_PATH", "src/approaches/nair_et_al/configs_nair_et_al.yaml")
+CONFIGS_PATH = os.environ.get("NAIR_CONFIG_PATH")
+if not CONFIGS_PATH:
+    raise RuntimeError("NAIR_CONFIG_PATH is required; run the Nair pipeline through scripts/run_batch.py.")
+
 PLOTS_SAVE_DIR = os.environ.get("NAIR_PLOTS_SAVE_DIR", None)
-PLOTS_OUTPUT_DIR = Path(PLOTS_SAVE_DIR) if PLOTS_SAVE_DIR else Path(project_root) / "saved_results" / "nair_et_al" / "plots"
+PLOTS_OUTPUT_DIR = (
+    Path(PLOTS_SAVE_DIR)
+    if PLOTS_SAVE_DIR
+    else PROJECT_ROOT / RUN_BATCH_CONFIG["paths"]["nair_default_plots_dir"]
+)
 
 # When a plots directory is provided (e.g. run_batch with save_plots=True), save
 # all `plot_steps` figures even if configs.plot_steps is False.
 SAVE_ALL_PLOTS = PLOTS_SAVE_DIR is not None
 
 configs = Config.from_yaml(CONFIGS_PATH)
-output_dir = os.path.dirname(configs.path_video_thermal_with_roi_masks)
 
 
 def _env_flag(name: str, default: bool) -> bool:
@@ -53,17 +64,17 @@ def _env_flag(name: str, default: bool) -> bool:
 # Whether to use dlib-based landmark detection (else MediaPipe facemesh). When
 # launched by run_batch this is set via NAIR_APPLY_DLIB_LANDMARK_DETECTION
 # (1 when the roi name contains "dlib").
-APPLY_DLIB_LANDMARK_DETECTION = _env_flag("NAIR_APPLY_DLIB_LANDMARK_DETECTION", True)
-STFT_WINDOW_SIZE = 64
-STFT_OVERLAP = 56
-SMOOTHNESS_PENALTY = 0.1 # used in curve extraction, higher values lead to smoother curve but less accurate, lower values lead to more accurate but less smooth curve
-NORMAL_HR_FREQ = 1.3 #Hz, 80 bpm # used for signal quality indices, only consider frequencies around normal heart rate frequency
-# Water experiment: when True, 03_optimal_component_no_unit.png is saved twice — once
-# plain and once with the high-temperature time spans from the new-approach water
-# experiment shaded a slight blue (03_optimal_component_no_unit_highlight.png).
-WATER_EXPERIMENT = True
+APPLY_DLIB_LANDMARK_DETECTION = _env_flag(
+    "NAIR_APPLY_DLIB_LANDMARK_DETECTION",
+    NAIR_SETTINGS["apply_dlib_landmark_detection"],
+)
+STFT_WINDOW_SIZE = NAIR_SETTINGS["stft_window_size"]
+STFT_OVERLAP = NAIR_SETTINGS["stft_overlap"]
+SMOOTHNESS_PENALTY = NAIR_SETTINGS["smoothness_penalty"]
+NORMAL_HR_FREQ = NAIR_SETTINGS["normal_hr_freq"]
+WATER_EXPERIMENT = NAIR_SETTINGS["water_experiment"]
 
-print("Hardcoded parameters in main_nair_et_al.py:")
+print("Nair parameters loaded for this run:")
 print(f"APPLY_DLIB_LANDMARK_DETECTION: {APPLY_DLIB_LANDMARK_DETECTION}")
 print(f"STFT_WINDOW_SIZE: {STFT_WINDOW_SIZE}")
 print(f"STFT_OVERLAP: {STFT_OVERLAP}")
@@ -72,23 +83,11 @@ print(f"NORMAL_HR_FREQ: {NORMAL_HR_FREQ}")
 print(f"ROI selection name: {getattr(configs, 'roi_name', None)}")
 print(f"ROI selection used_rois: {getattr(configs, 'used_rois', None)}")
 
-# If exactly one landmark ROI from this map is used, it is split into a
-# rows x rows grid of sub-ROIs (each sub-ROI becomes its own SVD subregion) and a
-# sub-ROI overlay video + first-frame image are saved (mirroring main_new_approach).
-SUBROI_GRID_ROWS_BY_ROI = {
-    "forehead": 3,
-    "left_forehead": 2,
-    "right_forehead": 2,
-    "glabella": 2,
-    "manual_rectangle_front_view": 6,
-    "manual_rectangle": 2,
-    "manual_rectangle_forehead": 2,
-    "roi_signal_water": 2
-}
+SUBROI_GRID_ROWS_BY_ROI = NAIR_SETTINGS["subroi_grid_rows_by_roi"]
 
 def save_figure(fig: plt.Figure, filename: str) -> None:
     PLOTS_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PLOTS_OUTPUT_DIR / filename, dpi=200, bbox_inches="tight")
+    fig.savefig(PLOTS_OUTPUT_DIR / filename, dpi=NAIR_SETTINGS["plot_dpi"], bbox_inches="tight")
     plt.close(fig)
 
 # A manual ROI is drawn by the user on the frame, so the landmark-based
@@ -98,7 +97,7 @@ def save_figure(fig: plt.Figure, filename: str) -> None:
 manual_roi_enabled = bool(getattr(configs, "manual_roi_enabled", False))
 if not manual_roi_enabled:
     if not getattr(configs, "used_rois", None):
-        raise ValueError("configs.used_rois must be defined in configs_nair_et_al.yaml, similar to the Yang-style YAML.")
+        raise ValueError("configs.used_rois must be defined for non-manual Nair ROI runs.")
     # ROI landmark definitions live in the shared file
     # `src/approaches/new_approach/roi_landmarks_options.yaml` (merged with any inline
     # configs.roi_landmarks_options). Verify the requested ROIs resolve.
@@ -110,7 +109,7 @@ if not manual_roi_enabled:
     if not _roi_options:
         raise ValueError(
             "No ROI landmark definitions found. Define them in the shared file "
-            "'src/approaches/new_approach/roi_landmarks_options.yaml' (or inline in configs_nair_et_al.yaml)."
+            "'src/approaches/new_approach/roi_landmarks_options.yaml'."
         )
     # Raises if any name in used_rois is unknown.
     select_roi_landmarks(configs.used_rois, _roi_options)
@@ -334,7 +333,7 @@ try:
     # (e.g. saved_results/nair_et_al/results/vario). The camera name is provided
     # by run_batch via the CAMERA_NAME env var; falls back to "unknown".
     camera_name = os.environ.get("CAMERA_NAME", "unknown") or "unknown"
-    save_root = Path(project_root) / "saved_results" / "nair_et_al" / "results" / camera_name
+    save_root = PROJECT_ROOT / RUN_BATCH_CONFIG["paths"]["nair_results_dir"] / camera_name
     save_root.mkdir(parents=True, exist_ok=True)
 
     # Build descriptive filename: signalName_roiName_timespan
