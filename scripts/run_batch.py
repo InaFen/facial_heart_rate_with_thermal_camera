@@ -27,102 +27,13 @@ from typing import Any
 
 import yaml
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-# Pipeline configurations
-PIPELINE_CONFIG = {
-	"yang": {
-		"template_config": PROJECT_ROOT / "src" / "approaches" / "yang_et_al" / "configs_yang_et_al.yaml",
-		"main_script": PROJECT_ROOT / "src" / "approaches" / "yang_et_al" / "main_yang_et_al.py",
-		"config_env_var": "YANG_CONFIG_PATH",
-		"plots_env_var": "YANG_PLOTS_SAVE_DIR",
-		"output_subdir": "yang_et_al",
-		"generated_config_name": "configs_yang_et_al.generated.yaml",
-	},
-	"nair": {
-		"template_config": PROJECT_ROOT / "src" / "approaches" / "nair_et_al" / "configs_nair_et_al.yaml",
-		"main_script": PROJECT_ROOT / "src" / "approaches" / "nair_et_al" / "main_nair_et_al.py",
-		"config_env_var": "NAIR_CONFIG_PATH",
-		"plots_env_var": "NAIR_PLOTS_SAVE_DIR",
-		"output_subdir": "nair_et_al",
-		"generated_config_name": "configs_nair_et_al.generated.yaml",
-	},
-	"new": {
-		"template_config": PROJECT_ROOT / "src" / "approaches" / "new_approach" / "configs_new_approach.yaml",
-		"main_script": PROJECT_ROOT / "src" / "approaches" / "new_approach" / "main_new_approach.py",
-		"config_env_var": "NEW_APPROACH_CONFIG_PATH",
-		"plots_env_var": "NEW_APPROACH_PLOTS_SAVE_DIR",
-		"output_subdir": "new_approach",
-		"generated_config_name": "configs_new_approach.generated.yaml",
-	},
-}
-
-TRACK_FACE_SETTINGS_BY_CAMERA = {
-	"lepton": {"block_size": 21, "adapt_center": 0.1, "adapt_center_horizontal": -0.35, "use_rescaling": False, "width_scale": 2.5},
-	"vario": {"block_size": 30, "adapt_center": 0.1, "adapt_center_horizontal": 0.0, "use_rescaling": True, "width_scale": 1.0},
-	"mwir": {"block_size": 21, "adapt_center": 0.1, "adapt_center_horizontal": 0.0, "use_rescaling": True, "width_scale": 1.0},
-}
-
-# Yang pipeline: per-camera temperature threshold for the tracker ROI (only keep
-# pixels above this value). Used when tracker-based ROI detection is active (the
-# roi name starts with "tracker"). Passed to main_yang_et_al.py via
-# YANG_THRESHOLD_VALUE; cameras not listed fall back to the in-script default.
-YANG_TRACKER_THRESHOLD_BY_CAMERA = {
-	"lepton": 30500, # in Kelvin * 100 (since the Lepton recordings are in centi-Kelvin)
-	"vario": 30,
-	"mwir": 30,
-}
-
-# Yang pipeline (tracker + camera vario only): per-individual overrides keyed by a
-# substring of the recording filename (case-insensitive).
-#   - ina:    the tracker ROI sits too high -> a larger adapt_center pushes the
-#             ROI down on the y axis (vario default adapt_center is 0.1).
-#   - julian: temperature threshold 30.5
-#   - paulo:  temperature threshold 29.5
-YANG_VARIO_INDIVIDUAL_OVERRIDES = {
-	"ina": {"adapt_center": 0.3},
-	"julian": {"threshold": 30.0},
-	"paulo": {"threshold": 29.5},
-}
-
-# new_approach: per-camera spatial Gaussian + temporal bandpass settings. Passed
-# to main_new_approach.py via NEW_APPROACH_* env vars (override the in-script
-# defaults). Tune per camera (resolution / fps) as needed.
-NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA_STANDARD = {
-	"lepton": {"gaussian_kernel_size": 3, "lowcut_bandpass": 0.85, "highcut_bandpass": 4.3, "order_bandpass": 2},
-	"vario": {"gaussian_kernel_size": 5, "lowcut_bandpass": 0.92, "highcut_bandpass": 10.0, "order_bandpass": 2},
-	"mwir": {"gaussian_kernel_size": 9, "lowcut_bandpass": 0.86, "highcut_bandpass": 10.0, "order_bandpass": 2},
-}
-NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA = {
-	"lepton": {"gaussian_kernel_size": 3, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
-	"vario": {"gaussian_kernel_size": 5, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
-	"mwir": {"gaussian_kernel_size": 9, "lowcut_bandpass": 0.667, "highcut_bandpass": 1.667, "order_bandpass": 2},
-}
-
-# new_approach: per-ROI sub-ROI grid size (rows; columns are set equal to rows).
-# Larger ROIs (whole forehead) are split into more sub-ROIs than smaller ones
-# (single-side forehead, glabella). ROI names not listed fall back to the
-# in-script default. Passed via NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI (JSON).
-NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI = {
-	"forehead":  6,#[3,4,6,8],
-	"left_forehead": 4,
-	"right_forehead": 4,
-	"glabella": 3,
-	"manual_rectangle": 2,
-	"manual_rectangle_front_view": 8,
-	"manual_rectangle_temp": 1,
-	"manual_rectangle_forehead": 2,
-}
+with (Path(__file__).with_name("run_batch_config.yaml")).open("r", encoding="utf-8") as handle:
+	RUN_BATCH_CONFIG = yaml.safe_load(handle)
 
 
-# Manual ROI masks are cached here and shared across pipelines, so the SAME video's
-# ROI is drawn only once instead of being re-drawn for every pipeline. The cache key
-# is (camera, recording, roi_name, mode) and deliberately excludes the pipeline: the
-# drawn mask depends only on the recording's frames, and frame flip/geometry are set
-# per-camera (identical across pipelines). The first run for a recording draws and
-# saves the mask; later runs (other pipelines / re-runs) load it and skip drawing.
-MANUAL_ROI_MASK_CACHE_DIR = PROJECT_ROOT / "saved_results" / "manual_roi_masks"
+def project_path(relative_path: str) -> Path:
+	return PROJECT_ROOT / relative_path
 
 # Shared cache paths whose manual ROI has already been (re)drawn during THIS batch
 # process. Used so an "overwrite" run still asks the user to redraw each video's ROI
@@ -151,7 +62,7 @@ def shared_manual_roi_mask_path(
 		f"{sanitize_name(recording_path.stem)}__{sanitize_name(roi_name)}"
 		f"__{sanitize_name(mode)}.npy"
 	)
-	return MANUAL_ROI_MASK_CACHE_DIR / camera_dir / file_name
+	return project_path(RUN_BATCH_CONFIG["paths"]["manual_roi_mask_cache_dir"]) / camera_dir / file_name
 
 
 def write_batch_report(
@@ -170,7 +81,7 @@ def write_batch_report(
 	- all failed runs with captured error text/tracebacks,
 	- skipped combinations due to pipeline-specific roi_name routing.
 	"""
-	reports_dir = PROJECT_ROOT / "saved_results" / "batch_reports"
+	reports_dir = project_path(RUN_BATCH_CONFIG["paths"]["batch_reports_dir"])
 	reports_dir.mkdir(parents=True, exist_ok=True)
 	timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 	report_path = reports_dir / f"run_batch_report_{timestamp}.txt"
@@ -377,11 +288,6 @@ def iter_face_rows(csv_path: Path, area: str = "face") -> list[dict[str, str]]:
 	return [row for row in rows if row.get("area", "").strip().lower() == target]
 
 
-# The individuals recorded across every camera CSV (the `person` column uses these
-# lowercase names). Used by the optional per-individual batch filter.
-KNOWN_INDIVIDUALS = ("ina", "julian", "paulo")
-
-
 def normalize_individuals_filter(
 	individuals: tuple[str, ...] | list[str] | str | None,
 ) -> set[str] | None:
@@ -402,10 +308,11 @@ def normalize_individuals_filter(
 	}
 	if not wanted:
 		return None
-	unknown = wanted - set(KNOWN_INDIVIDUALS)
+	known_individuals = RUN_BATCH_CONFIG["known_individuals"]
+	unknown = wanted - set(known_individuals)
 	if unknown:
 		print(
-			f"Warning: individuals filter contains name(s) not in {KNOWN_INDIVIDUALS}: "
+			f"Warning: individuals filter contains name(s) not in {known_individuals}: "
 			f"{sorted(unknown)}. They only match if a CSV 'person'/recording name contains them."
 		)
 	return wanted
@@ -468,13 +375,15 @@ def run_one_row(
 			env["MANUAL_ROI_SELECTION_SAVE_DIR"] = str(plots_save_dir)
 	# new_approach: camera-dependent filter settings + ROI-dependent sub-ROI grid.
 	if pipeline == "new":
-		filter_settings = NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA.get(camera or "", {})
+		filter_settings = RUN_BATCH_CONFIG["new_approach"]["filter_settings_by_camera"].get(camera or "", {})
 		if filter_settings:
 			env["NEW_APPROACH_GAUSSIAN_KERNEL_SIZE"] = str(filter_settings["gaussian_kernel_size"])
 			env["NEW_APPROACH_LOWCUT_BANDPASS"] = str(filter_settings["lowcut_bandpass"])
 			env["NEW_APPROACH_HIGHCUT_BANDPASS"] = str(filter_settings["highcut_bandpass"])
 			env["NEW_APPROACH_ORDER_BANDPASS"] = str(filter_settings["order_bandpass"])
-		env["NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI"] = json.dumps(NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI)
+		env["NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI"] = json.dumps(
+			RUN_BATCH_CONFIG["new_approach"]["subroi_grid_rows_by_roi"]
+		)
 	# yang: use tracker ROI detection when the roi name starts with "tracker"
 	# (else MediaPipe facemesh), and pick the camera-dependent threshold value.
 	use_tracker = (
@@ -488,13 +397,13 @@ def run_one_row(
 	individual_override: dict[str, float] = {}
 	if pipeline == "yang" and camera == "vario" and use_tracker and individual:
 		individual_lower = str(individual).lower()
-		for key, override in YANG_VARIO_INDIVIDUAL_OVERRIDES.items():
+		for key, override in RUN_BATCH_CONFIG["yang_vario_individual_overrides"].items():
 			if key in individual_lower:
 				individual_override = override
 				break
 	if pipeline == "yang":
 		env["YANG_APPLY_TRACKER_LANDMARK_DETECTION"] = "1" if use_tracker else "0"
-		threshold = YANG_TRACKER_THRESHOLD_BY_CAMERA.get(camera or "")
+		threshold = RUN_BATCH_CONFIG["yang_tracker_threshold_by_camera"].get(camera or "")
 		# Per-individual temperature threshold override (e.g. julian 30.5, paulo 29.5).
 		if "threshold" in individual_override:
 			threshold = individual_override["threshold"]
@@ -505,7 +414,7 @@ def run_one_row(
 	if pipeline == "nair":
 		use_dlib = bool(roi_name) and "dlib" in str(roi_name).strip().lower()
 		env["NAIR_APPLY_DLIB_LANDMARK_DETECTION"] = "1" if use_dlib else "0"
-	track_face_settings = TRACK_FACE_SETTINGS_BY_CAMERA.get(camera or "", {})
+	track_face_settings = RUN_BATCH_CONFIG["track_face_settings_by_camera"].get(camera or "", {})
 	if track_face_settings:
 		# Per-individual vertical ROI shift override (e.g. ina: ROI too high -> down).
 		adapt_center = individual_override.get("adapt_center", track_face_settings["adapt_center"])
@@ -536,14 +445,10 @@ def run_one_row(
 
 
 def get_fps_for_camera(camera: str) -> float:
-	fps_map = {
-		"mwir": 100.0,
-		"vario": 25.0,
-		"lepton": 8.76,
-	}
-	if camera not in fps_map:
-		raise ValueError(f"Unknown camera type {camera!r}. Supported: {', '.join(fps_map.keys())}")
-	return fps_map[camera]
+	camera_fps = RUN_BATCH_CONFIG["camera_fps"]
+	if camera not in camera_fps:
+		raise ValueError(f"Unknown camera type {camera!r}. Supported: {', '.join(camera_fps.keys())}")
+	return camera_fps[camera]
 
 
 def required_pipeline_for_roi_name(roi_name: str | None) -> str | None:
@@ -600,22 +505,23 @@ def run_combination(
 	combo_label = f"{pipeline}/{camera}/{roi_name}"
 
 	# Get pipeline configuration
-	if pipeline not in PIPELINE_CONFIG:
-		print(f"Error: Unknown pipeline {pipeline!r}. Supported: {', '.join(PIPELINE_CONFIG.keys())}")
+	pipeline_config = RUN_BATCH_CONFIG["pipelines"]
+	if pipeline not in pipeline_config:
+		print(f"Error: Unknown pipeline {pipeline!r}. Supported: {', '.join(pipeline_config.keys())}")
 		return ([(combo_label, f"unknown pipeline {pipeline!r}", "")], [], 0)
 
-	cfg = PIPELINE_CONFIG[pipeline]
-	template_config_path = cfg["template_config"]
-	main_script_path = cfg["main_script"]
+	cfg = pipeline_config[pipeline]
+	template_config_path = project_path(cfg["template_config"])
+	main_script_path = project_path(cfg["main_script"])
 	config_env_var = cfg["config_env_var"]
 	plots_env_var = cfg["plots_env_var"]
 	output_subdir = cfg["output_subdir"]
 
 	# Set defaults based on pipeline if not provided
 	if camera is None:
-		camera = "lepton" if pipeline in {"yang", "new"} else "vario"
+		camera = RUN_BATCH_CONFIG["default_camera_by_pipeline"][pipeline]
 	if roi_name is None:
-		roi_name = "tracker_landmark_threshold_30_c" if pipeline in {"yang", "new"} else "dlib"
+		roi_name = RUN_BATCH_CONFIG["default_roi_name_by_pipeline"][pipeline]
 	combo_label = f"{pipeline}/{camera}/{roi_name}"
 
 	fps = get_fps_for_camera(camera)
@@ -637,14 +543,15 @@ def run_combination(
 	else:
 		area_filter = "face"
 	# Resolve CSV and config paths
-	csv_path = PROJECT_ROOT / "experiments" / "experiments_info" / f"{camera}_experiments.csv"
+	csv_path = project_path(RUN_BATCH_CONFIG["paths"]["experiments_info_dir"]) / f"{camera}_experiments.csv"
 	# Group runs by roi_name under the camera dir so multiple ROI configs for the
 	# same camera/pipeline don't overwrite each other. Visualization runs are kept in
 	# a separate 'visualization_runs' tree (same layout) so they never overwrite or
 	# mix with real batch_runs data.
 	batch_root_name = "visualization_runs" if run_for_visualization else "batch_runs"
 	output_root = (
-		PROJECT_ROOT / "saved_results_yang_et_al_bandpass" / output_subdir / batch_root_name / camera / sanitize_name(roi_name)
+		project_path(RUN_BATCH_CONFIG["paths"]["batch_output_dir"])
+		/ output_subdir / batch_root_name / camera / sanitize_name(roi_name)
 	)
 
 	# Validate paths
@@ -762,53 +669,22 @@ def run_combination(
 
 
 def main() -> int:
-	# ===== CONFIGURATION (edit these variables) =====
-	# The batch runs for every combination of pipeline x camera x ROI config below.
-	# Put a single entry in a list to run just one (previous behaviour).
-	pipelines = ["new"]              # any of "yang", "nair", "new"
-	cameras = ["mwir", "vario", "lepton"]               # any of "lepton", "vario", "mwir" (None = pipeline default)
-	# Restrict the batch to specific individual(s): any of "ina", "julian", "paulo".
-	# None (or []) processes every individual. Matched case-insensitively against each
-	# CSV row's `person` column, e.g. individuals = ["paulo"] or ["ina", "julian"].
-	individuals = ["ina", "julian", "paulo"]  # None or list of individual names to include (matched against CSV `person` column)
-	# Each ROI config pairs a roi_name with its used_rois list; the batch runs each.
-	roi_configs = [
-		#{"roi_name": "tracker", "used_rois": ["forehead"]},
-		#{"roi_name": "dlib", "used_rois": ["forehead"]},
-		{"roi_name": "forehead", "used_rois": ["forehead"]},
-		#{"roi_name": "glabella", "used_rois": ["glabella"]},
-		#{"roi_name": "left_forehead", "used_rois": ["left_forehead"]},
-		#{"roi_name": "right_forehead", "used_rois": ["right_forehead"]},
-		{"roi_name": "whole_face", "used_rois": ["whole_face"]},
-		{"roi_name": "manual_rectangle", "used_rois": ["forehead"]}, # side view
-		{"roi_name": "manual_rectangle_forehead", "used_rois": ["forehead"]}, # side view
-		{"roi_name": "manual_rectangle_front_view", "used_rois": ["forehead"]},
-	]
-	limit_rows = None  # e.g., 5 (None = process all rows)
-	dry_run = False  # True to print what would be done, False to execute
-	save_plots = True  # True to save plots, False otherwise
-	# Manual ROI (used only when a roi_name contains "manual"). On a headless server
-	# the interactive ROI drawing opens in the browser (forwarded localhost port).
-	manual_roi_mode = "rectangle"            # rectangle | polygon | point | point_surrounding
-	manual_roi_split_enabled = False        # split the single manual ROI into a grid of sub-ROIs
-	manual_roi_subroi_grid = [3, 3]        # [rows, cols] used when split is enabled
-	manual_roi_selection_colormap = True   # apply a colormap to the drawing frame
-	manual_roi_backend = "browser"         # browser | cv2 | auto
-	# Draw each video's manual ROI only ONCE and reuse it across all pipelines (and
-	# across re-runs): the mask is cached per (camera, recording, roi_name, mode) in
-	# saved_results/manual_roi_masks. Set False to draw a fresh ROI for every run.
-	reuse_manual_roi_masks = True
-	# Force the user to redraw the manual ROI even when a cached mask already exists
-	# (the fresh drawing overwrites the cache). Still redrawn only ONCE per video per
-	# run, then reused across the remaining pipelines. False = reuse existing caches.
-	overwrite_manual_roi_masks = False
-	# Visualization-run mode (new_approach only): when True, outputs go to a separate
-	# 'visualization_runs' tree (never overwrites real batch_runs data), extra
-	# diagnostic images/plots are produced (ROI overlays, Gaussian/bandpass
-	# before-vs-after), CSV metrics aggregation is skipped, and outputs always
-	# regenerate (no caching).
-	run_for_visualization = False
-	# ===== END CONFIGURATION =====
+	batch_config = RUN_BATCH_CONFIG["batch"]
+	pipelines = batch_config["pipelines"]
+	cameras = batch_config["cameras"]
+	individuals = batch_config["individuals"]
+	roi_configs = batch_config["roi_configs"]
+	limit_rows = batch_config["limit_rows"]
+	dry_run = batch_config["dry_run"]
+	save_plots = batch_config["save_plots"]
+	manual_roi_mode = batch_config["manual_roi_mode"]
+	manual_roi_split_enabled = batch_config["manual_roi_split_enabled"]
+	manual_roi_subroi_grid = batch_config["manual_roi_subroi_grid"]
+	manual_roi_selection_colormap = batch_config["manual_roi_selection_colormap"]
+	manual_roi_backend = batch_config["manual_roi_backend"]
+	reuse_manual_roi_masks = batch_config["reuse_manual_roi_masks"]
+	overwrite_manual_roi_masks = batch_config["overwrite_manual_roi_masks"]
+	run_for_visualization = batch_config["run_for_visualization"]
 
 	# A redraw triggered by overwrite_manual_roi_masks should happen only once per
 	# video for this run; reset the per-run tracker before processing combinations.
