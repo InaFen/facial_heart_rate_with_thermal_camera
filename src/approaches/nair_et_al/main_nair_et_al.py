@@ -99,7 +99,7 @@ if not manual_roi_enabled:
     if not getattr(configs, "used_rois", None):
         raise ValueError("configs.used_rois must be defined for non-manual Nair ROI runs.")
     # ROI landmark definitions live in the shared file
-    # `src/approaches/new_approach/roi_landmarks_options.yaml` (merged with any inline
+    # `scripts/roi_landmarks_options.yaml` (merged with any inline
     # configs.roi_landmarks_options). Verify the requested ROIs resolve.
     from src.approaches.new_approach.pipelines.get_roi_data import (
         get_roi_landmarks_options,
@@ -109,7 +109,7 @@ if not manual_roi_enabled:
     if not _roi_options:
         raise ValueError(
             "No ROI landmark definitions found. Define them in the shared file "
-            "'src/approaches/new_approach/roi_landmarks_options.yaml'."
+            "'scripts/roi_landmarks_options.yaml'."
         )
     # Raises if any name in used_rois is unknown.
     select_roi_landmarks(configs.used_rois, _roi_options)

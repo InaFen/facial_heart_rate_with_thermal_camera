@@ -1,6 +1,7 @@
 
 from typing import Dict, List
 import os
+from pathlib import Path
 import cv2
 import numpy as np
 import yaml
@@ -28,17 +29,16 @@ from src.approaches.new_approach.utils.utils_gray_files import sort_grayfiles_wi
 from src.approaches.yang_et_al.utils.utils_face_tracking import track_face
 
 
-# Top forehead landmarks (left side: 103/67/109, center: 10, right side: 338/297/332).
-# If a chosen ROI contains ANY of these it reaches the top of the forehead and is
-# eligible for upward extension towards the hairline.
-FOREHEAD_EXTEND_LANDMARKS = {103, 67, 109, 10, 338, 297, 332}
-FOREHEAD_TEMP_TOLERANCE_PCT = 0.05  # Allow 5% deviation from mean
-FOREHEAD_MAX_EXTEND_PIXELS = 100  # Max pixels to extend upward
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+RUN_BATCH_CONFIG_PATH = PROJECT_ROOT / "scripts" / "run_batch_config.yaml"
+with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
+    RUN_BATCH_CONFIG = yaml.safe_load(handle)
+FOREHEAD_SETTINGS = RUN_BATCH_CONFIG["roi_processing"]["forehead_extension"]
 
-# ROI names for which the upward forehead extension is activated. Each ROI is
-# expanded independently using only its own mask, so using e.g. only
-# "right_forehead" expands just the right forehead, not the whole forehead.
-FOREHEAD_ROI_NAMES = {"forehead", "left_forehead", "right_forehead"}
+FOREHEAD_EXTEND_LANDMARKS = set(FOREHEAD_SETTINGS["trigger_landmarks"])
+FOREHEAD_TEMP_TOLERANCE_PCT = FOREHEAD_SETTINGS["temperature_tolerance_pct"]
+FOREHEAD_MAX_EXTEND_PIXELS = FOREHEAD_SETTINGS["max_extend_pixels"]
+FOREHEAD_ROI_NAMES = set(FOREHEAD_SETTINGS["roi_names"])
 
 
 def _normalize_roi_name(name: str) -> str:
@@ -52,11 +52,7 @@ def is_forehead_roi(name: str) -> bool:
 
 
 # Path to the shared ROI landmark definitions file (single source of truth).
-# Located in the new_approach package root, next to the per-approach configs.
-ROI_LANDMARKS_OPTIONS_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "roi_landmarks_options.yaml",
-)
+ROI_LANDMARKS_OPTIONS_PATH = PROJECT_ROOT / "scripts" / "roi_landmarks_options.yaml"
 
 _ROI_LANDMARKS_OPTIONS_CACHE: Dict[str, List[int]] = None
 
@@ -89,9 +85,8 @@ def get_roi_landmarks_options(configs: Config) -> Dict[str, List[int]]:
     """
     Return the effective ROI landmark options for a run.
 
-    The shared external definitions are used as the base; any inline
-    `configs.roi_landmarks_options` (e.g. still defined in a per-approach YAML)
-    is merged on top and takes precedence, preserving backward compatibility.
+    The shared external definitions are used as the base; any explicit inline
+    `configs.roi_landmarks_options` mapping is merged on top and takes precedence.
     """
     options = dict(load_roi_landmarks_options())
     inline = getattr(configs, "roi_landmarks_options", None) or {}

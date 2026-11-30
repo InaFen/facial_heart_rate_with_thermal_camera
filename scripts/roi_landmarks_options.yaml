@@ -1,13 +1,12 @@
 # Shared ROI landmark definitions
 #
-# Named ROI definitions to choose from via the per-approach config's
-# `processing.used_rois` list. The ROI selection happens in
-# `get_roi_data` (see get_roi_data_pipeline), which loads this file and
-# picks the requested ROIs based on `used_rois`.
+# Named ROI definitions selected by `batch.roi_configs` in
+# `run_batch_config.yaml`. The ROI selection happens in `get_roi_data`
+# (see get_roi_data_pipeline), which loads this file and picks the requested
+# ROIs based on `used_rois`.
 #
-# A per-approach config may still define an inline `roi_landmarks_options`
-# mapping; those inline definitions are merged on top of (and override) the
-# entries below for backward compatibility.
+# Explicit inline `roi_landmarks_options` mappings are merged on top of (and
+# override) the entries below when present.
 roi_landmarks_options:
   whole_face:
   - 10

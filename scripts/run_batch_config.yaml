@@ -100,6 +100,19 @@ paths:
   yang_results_dir: saved_results/yang_et_al/results
   new_default_output_dir: saved_results/new_approach
 
+roi_processing:
+  forehead_extension:
+    # Top forehead landmarks (left side: 103/67/109, center: 10, right side: 338/297/332).
+    # If a chosen ROI contains ANY of these it reaches the top of the forehead and is
+    # eligible for upward extension towards the hairline.
+    trigger_landmarks: [103, 67, 109, 10, 338, 297, 332]
+    temperature_tolerance_pct: 0.05  # Allow 5% deviation from mean
+    max_extend_pixels: 100  # Max pixels to extend upward
+    # ROI names for which the upward forehead extension is activated. Each ROI is
+    # expanded independently using only its own mask, so using e.g. only
+    # "right_forehead" expands just the right forehead, not the whole forehead.
+    roi_names: [forehead, left_forehead, right_forehead]
+
 track_face_settings_by_camera:
   lepton:
     block_size: 21
