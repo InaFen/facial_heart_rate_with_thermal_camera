@@ -373,17 +373,6 @@ def run_one_row(
 		env["MANUAL_ROI_BACKEND"] = str(manual_roi_backend)
 		if plots_save_dir is not None:
 			env["MANUAL_ROI_SELECTION_SAVE_DIR"] = str(plots_save_dir)
-	# new_approach: camera-dependent filter settings + ROI-dependent sub-ROI grid.
-	if pipeline == "new":
-		filter_settings = RUN_BATCH_CONFIG["new_approach"]["filter_settings_by_camera"].get(camera or "", {})
-		if filter_settings:
-			env["NEW_APPROACH_GAUSSIAN_KERNEL_SIZE"] = str(filter_settings["gaussian_kernel_size"])
-			env["NEW_APPROACH_LOWCUT_BANDPASS"] = str(filter_settings["lowcut_bandpass"])
-			env["NEW_APPROACH_HIGHCUT_BANDPASS"] = str(filter_settings["highcut_bandpass"])
-			env["NEW_APPROACH_ORDER_BANDPASS"] = str(filter_settings["order_bandpass"])
-		env["NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI"] = json.dumps(
-			RUN_BATCH_CONFIG["new_approach"]["subroi_grid_rows_by_roi"]
-		)
 	# yang: use tracker ROI detection when the roi name starts with "tracker"
 	# (else MediaPipe facemesh), and pick the camera-dependent threshold value.
 	use_tracker = (

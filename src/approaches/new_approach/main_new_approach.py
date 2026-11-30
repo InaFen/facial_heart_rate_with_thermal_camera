@@ -15,9 +15,23 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.ndimage import gaussian_filter
+import yaml
 
 project_root = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(project_root))
+
+RUN_BATCH_CONFIG_PATH = project_root / "scripts" / "run_batch_config.yaml"
+with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
+    RUN_BATCH_CONFIG = yaml.safe_load(handle)
+NEW_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["new"]["settings"]
+NEW_APPROACH_SETTINGS = RUN_BATCH_CONFIG["new_approach"]
+
+CAMERA_NAME = os.environ.get("CAMERA_NAME")
+if not CAMERA_NAME:
+    raise RuntimeError("CAMERA_NAME is required; run the new approach through scripts/run_batch.py.")
+CAMERA_FILTER_SETTINGS = NEW_APPROACH_SETTINGS["filter_settings_by_camera"].get(CAMERA_NAME)
+if CAMERA_FILTER_SETTINGS is None:
+    raise ValueError(f"No new-approach filter settings configured for camera {CAMERA_NAME!r}.")
 
 from src.approaches.new_approach.classes.user_input import Config
 from src.approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
@@ -38,26 +52,16 @@ from src.approaches.yang_et_al.utils.utils_ground_truth import (
 	get_ground_truth_segment
 )
 
-# Values to adapt--------------------------------
-DEFAULT_CONFIGS_PATH = "src/approaches/new_approach/configs_new_approach.yaml"
 CONFIG_PATH_ENV_VAR = "NEW_APPROACH_CONFIG_PATH"
 PLOTS_SAVE_DIR_ENV_VAR = "NEW_APPROACH_PLOTS_SAVE_DIR"
-DEFAULT_OUTPUT_ROOT = Path("saved_results/new_approach")
-
-GAUSSIAN_KERNEL_SIZE = 7
-GAUSSIAN_SIGMA = None
-
-# Sub-ROI grid: the ROI is divided into SUBROI_GRID_ROWS x SUBROI_GRID_COLS areas before temproal denoising
-# to make sure that the amount of elements per frame is constant over frames, without having to interpolate pixels which might be wrongful as ROI size changes over frames
-# (n = rows * cols sub-ROIs)
-SUBROI_GRID_ROWS = 2 # in pixels
+GAUSSIAN_KERNEL_SIZE = CAMERA_FILTER_SETTINGS["gaussian_kernel_size"]
+GAUSSIAN_SIGMA = NEW_SETTINGS["gaussian_sigma"]
+SUBROI_GRID_ROWS = NEW_SETTINGS["subroi_grid_rows"]
 SUBROI_GRID_COLS = SUBROI_GRID_ROWS
-
-LOWCUT_BANDPASS = 0.85 # corresponds to 55 bpm, in Hz (0.92/60)
-HIGHCUT_BANDPASS = 4.3 # according to individual camera possibilities
-ORDER_BANDPASS = 2
-
-HR_BAND = (0.92, 3.0) # 55 bpm to 180 bpm, in Hz (0.92/60 to 3.0/60)
+LOWCUT_BANDPASS = CAMERA_FILTER_SETTINGS["lowcut_bandpass"]
+HIGHCUT_BANDPASS = CAMERA_FILTER_SETTINGS["highcut_bandpass"]
+ORDER_BANDPASS = CAMERA_FILTER_SETTINGS["order_bandpass"]
+HR_BAND = tuple(NEW_SETTINGS["hr_band"])
 
 # Sub-ROI selection. By default the best sub-ROI is chosen SOLELY by the HR-band power
 # ratio (SQI = power inside the HR band / total power), i.e. purely by signal strength
@@ -66,16 +70,16 @@ HR_BAND = (0.92, 3.0) # 55 bpm to 180 bpm, in Hz (0.92/60 to 3.0/60)
 # small peaks on a broad peak" is not chosen just because its power happens to sit in
 # the HR band; the two criteria are then normalised across sub-ROIs and combined with
 # the weights below.
-CONSIDER_PEAK_CLARITY_IN_SELECTION = True
+CONSIDER_PEAK_CLARITY_IN_SELECTION = NEW_SETTINGS["consider_peak_clarity_in_selection"]
 
 # Used ONLY when CONSIDER_PEAK_CLARITY_IN_SELECTION is True. SUBROI_WEIGHT_* weight the
 # (normalised) HR-band power and peak-clarity criteria; SUBROI_MIN_PEAK_CLARITY (in
 # [0, 1], e.g. 0.3) additionally drops sub-ROIs with very noisy peaks before ranking
 # (None = no hard gate). When the flag is False these are ignored and the selection is
 # SQI-only (weight_band_power=1, weight_peak_clarity=0, no clarity gate).
-SUBROI_WEIGHT_BAND_POWER = 0.5
-SUBROI_WEIGHT_PEAK_CLARITY = 0.5
-SUBROI_MIN_PEAK_CLARITY = None
+SUBROI_WEIGHT_BAND_POWER = NEW_SETTINGS["subroi_weight_band_power"]
+SUBROI_WEIGHT_PEAK_CLARITY = NEW_SETTINGS["subroi_weight_peak_clarity"]
+SUBROI_MIN_PEAK_CLARITY = NEW_SETTINGS["subroi_min_peak_clarity"]
 
 # Resolve the selection weights/gate actually passed to select_best_subroi from the
 # flag above: combined SQI + peak-clarity scoring when enabled, otherwise SQI-only.
@@ -89,50 +93,21 @@ else:
     _SELECT_MIN_PEAK_CLARITY = None
 
 # Steps that should be added for water experiment 
-WATER_EXPERIMENT = False
+WATER_EXPERIMENT = NEW_SETTINGS["water_experiment"]
 # Water experiment: raw-signal temperature threshold (in the recording's native unit,
 # centi-Kelvin for the thermal cameras, e.g. 29150 == 291.50 K). When WATER_EXPERIMENT is
 # True, every frame whose SELECTED sub-ROI RAW mean signal is >= this value has its
 # timestamp saved and is highlighted with a slight blue background on
 # selected_subroi_signal_no_unit.png.
-WATER_EXPERIMENT_RAW_THRESHOLD = 29175
+WATER_EXPERIMENT_RAW_THRESHOLD = NEW_SETTINGS["water_experiment_raw_threshold"]
 
 # --- run_batch overrides ---------------------------------------------------
-# When launched via scripts/run_batch.py, the spatial Gaussian + temporal
-# bandpass settings are provided per camera (NEW_APPROACH_FILTER_SETTINGS_BY_CAMERA),
-# and the sub-ROI grid size per ROI. These env vars override the defaults above
-# (standalone runs keep the defaults). The resolved values + their source are logged
-# below so it is always visible which settings a run actually used.
-def _resolve_filter_override(env_var, default, cast):
-    """Return ``(value, source)`` from ``env_var`` if set (cast), else the default."""
-    raw = os.environ.get(env_var)
-    if raw is None or str(raw).strip() == "":
-        return default, "in-script default"
-    try:
-        return cast(raw), f"run_batch env ({env_var})"
-    except (ValueError, TypeError):
-        print(f"[new_approach] Could not parse {env_var}={raw!r}; using default {default}.")
-        return default, "in-script default (env parse failed)"
-
-
-GAUSSIAN_KERNEL_SIZE, _src_gaussian = _resolve_filter_override(
-    "NEW_APPROACH_GAUSSIAN_KERNEL_SIZE", GAUSSIAN_KERNEL_SIZE, int
-)
-LOWCUT_BANDPASS, _src_lowcut = _resolve_filter_override(
-    "NEW_APPROACH_LOWCUT_BANDPASS", LOWCUT_BANDPASS, float
-)
-HIGHCUT_BANDPASS, _src_highcut = _resolve_filter_override(
-    "NEW_APPROACH_HIGHCUT_BANDPASS", HIGHCUT_BANDPASS, float
-)
-ORDER_BANDPASS, _src_order = _resolve_filter_override(
-    "NEW_APPROACH_ORDER_BANDPASS", ORDER_BANDPASS, int
-)
 print(
-    "[new_approach] Filter settings resolved (run_batch env override vs in-script default):\n"
-    f"    GAUSSIAN_KERNEL_SIZE = {GAUSSIAN_KERNEL_SIZE}  [{_src_gaussian}]\n"
-    f"    LOWCUT_BANDPASS      = {LOWCUT_BANDPASS} Hz  [{_src_lowcut}]\n"
-    f"    HIGHCUT_BANDPASS     = {HIGHCUT_BANDPASS} Hz  [{_src_highcut}]\n"
-    f"    ORDER_BANDPASS       = {ORDER_BANDPASS}  [{_src_order}]"
+    "[new_approach] Settings loaded from run_batch_config.yaml:\n"
+    f"    GAUSSIAN_KERNEL_SIZE = {GAUSSIAN_KERNEL_SIZE}\n"
+    f"    LOWCUT_BANDPASS      = {LOWCUT_BANDPASS} Hz\n"
+    f"    HIGHCUT_BANDPASS     = {HIGHCUT_BANDPASS} Hz\n"
+    f"    ORDER_BANDPASS       = {ORDER_BANDPASS}"
 )
 
 
@@ -155,28 +130,8 @@ print(f"[new_approach] RUN_FOR_VISUALIZATION = {RUN_FOR_VISUALIZATION}")
 # a single grid size (one int) OR a list of grid sizes to try, e.g. [3, 4, 6, 8].
 # When several sizes are given, the full sub-ROI pipeline is run once per grid size
 # and the best signal across ALL grid sizes is chosen by SQI (HR-band power ratio).
-# ROI names not listed fall back to the scalar SUBROI_GRID_ROWS default. Overridable
-# via NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI (JSON mapping {roi_name: rows} OR
-# {roi_name: [rows, ...]}).
-SUBROI_GRID_ROWS_BY_ROI = {
-    "forehead": [3, 4, 6, 8],
-    "left_forehead": 5,
-    "right_forehead": 5,
-    "glabella": 3,
-    "nostrils": 1
-}
-_grid_by_roi_env = os.environ.get("NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI")
-if _grid_by_roi_env:
-    try:
-        # Keep raw values (int OR list); they are normalised per ROI in
-        # resolve_subroi_grid_rows_list, so both scalars and lists round-trip.
-        SUBROI_GRID_ROWS_BY_ROI.update(
-            {str(k).strip().lower(): v for k, v in json.loads(_grid_by_roi_env).items()}
-        )
-    except (ValueError, TypeError) as exc:
-        print(f"[new_approach] Could not parse NEW_APPROACH_SUBROI_GRID_ROWS_BY_ROI: {exc}")
-
-
+# ROI names not listed fall back to the scalar SUBROI_GRID_ROWS default.
+SUBROI_GRID_ROWS_BY_ROI = NEW_APPROACH_SETTINGS["subroi_grid_rows_by_roi"]
 def _normalize_grid_sizes(value) -> list[int]:
     """Coerce a grid-size spec (a single int or a list of ints) into a sorted
     list of unique positive grid sizes."""
@@ -212,13 +167,21 @@ def safe_name(value: str) -> str:
 
 
 
-# Get configs -----------------------------------
-config_path = os.environ.get(CONFIG_PATH_ENV_VAR) or os.environ.get("CONFIG_PATH") or DEFAULT_CONFIGS_PATH
+# Load the per-recording config generated by run_batch.
+config_path = os.environ.get(CONFIG_PATH_ENV_VAR)
+if not config_path:
+    raise RuntimeError(
+        "NEW_APPROACH_CONFIG_PATH is required; run the new approach through scripts/run_batch.py."
+    )
 configs = Config.from_yaml(config_path)
 configs.plot_steps = False
 
 plots_save_dir = os.environ.get(PLOTS_SAVE_DIR_ENV_VAR)
-output_root = Path(plots_save_dir) if plots_save_dir else DEFAULT_OUTPUT_ROOT
+output_root = (
+    Path(plots_save_dir)
+    if plots_save_dir
+    else project_root / RUN_BATCH_CONFIG["paths"]["new_default_output_dir"]
+)
 
 output_root.mkdir(parents=True, exist_ok=True)
 fps = float(configs.fps)
@@ -843,8 +806,7 @@ if configs.timespan_signal_to_look_at is not None:
 
 # Save results at end of pipeline
 try:
-    # run_batch provides this directory for per-run plots; save the result files
-    # alongside them. Standalone runs use DEFAULT_OUTPUT_ROOT.
+    # Save result files alongside per-run plots when run_batch provided them.
     save_root = output_root
     save_root.mkdir(parents=True, exist_ok=True)
 

@@ -1,12 +1,34 @@
 # Paths are relative to the repository root.
 pipelines:
   yang:
-    template_config: src/approaches/yang_et_al/configs_yang_et_al.yaml
     main_script: src/approaches/yang_et_al/main_yang_et_al.py
     config_env_var: YANG_CONFIG_PATH
     plots_env_var: YANG_PLOTS_SAVE_DIR
     output_subdir: yang_et_al
-    generated_config_name: configs_yang_et_al.generated.yaml
+    template_config_data:
+      paths: {}
+      processing:
+        overwrite_existing_files: true
+        plot_steps: false
+        bandpass_lowcut: 0.667
+        bandpass_highcut: 1.667
+        bandpass_order: 2
+        use_ema: true
+        ema_alpha: 0.15
+      timing: {}
+    settings:
+      run_random_parallel: false
+      random_seed: 42
+      water_experiment: true
+      subroi_grid_rows_by_roi:
+        forehead: 3
+        left_forehead: 2
+        right_forehead: 2
+        glabella: 2
+        manual_rectangle_front_view: 6
+        manual_rectangle: 2
+        manual_rectangle_forehead: 2
+        roi_signal_water: 2
   nair:
     main_script: src/approaches/nair_et_al/main_nair_et_al.py
     config_env_var: NAIR_CONFIG_PATH
@@ -41,20 +63,42 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   new:
-    template_config: src/approaches/new_approach/configs_new_approach.yaml
     main_script: src/approaches/new_approach/main_new_approach.py
     config_env_var: NEW_APPROACH_CONFIG_PATH
     plots_env_var: NEW_APPROACH_PLOTS_SAVE_DIR
     output_subdir: new_approach
-    generated_config_name: configs_new_approach.generated.yaml
+    template_config_data:
+      paths: {}
+      processing:
+        overwrite_existing_files: true
+        plot_steps: true
+        bandpass_lowcut: 0.85
+        bandpass_highcut: 10.0
+        bandpass_order: 2
+        use_ema: true
+        ema_alpha: 0.15
+      timing: {}
+    settings:
+      gaussian_sigma: null
+      subroi_grid_rows: 2
+      hr_band: [0.92, 3.0]
+      consider_peak_clarity_in_selection: true
+      subroi_weight_band_power: 0.5
+      subroi_weight_peak_clarity: 0.5
+      subroi_min_peak_clarity: null
+      water_experiment: false
+      water_experiment_raw_threshold: 29175
 
 paths:
   manual_roi_mask_cache_dir: saved_results/manual_roi_masks
   batch_reports_dir: saved_results/batch_reports
   experiments_info_dir: experiments/experiments_info
-  batch_output_dir: saved_results_yang_et_al_bandpass
+  batch_output_dir: saved_results_temp
   nair_default_plots_dir: saved_results/nair_et_al/plots
-  nair_results_dir: saved_results/nair_et_al/results
+  nair_results_dir: saved_results_temp/nair_et_al/results
+  yang_default_plots_dir: saved_results/yang_et_al/plots
+  yang_results_dir: saved_results/yang_et_al/results
+  new_default_output_dir: saved_results/new_approach
 
 track_face_settings_by_camera:
   lepton:
@@ -134,6 +178,7 @@ new_approach:
     manual_rectangle_front_view: 8
     manual_rectangle_temp: 1
     manual_rectangle_forehead: 2
+    nostrils: 1
 
 known_individuals:
   - ina
@@ -159,17 +204,13 @@ default_roi_name_by_pipeline:
 batch:
   # Pipelines: yang, nair, new. A single string is also accepted.
   pipelines:
-    - new
+    - nair
   # Cameras: lepton, vario, mwir; null selects the pipeline default.
   cameras:
-    - mwir
-    - vario
     - lepton
   # Empty or null processes everyone; names match the CSV person column.
   individuals:
     - ina
-    - julian
-    - paulo
   # Each ROI config pairs a roi_name with its used_rois list.
   roi_configs:
     # - roi_name: tracker

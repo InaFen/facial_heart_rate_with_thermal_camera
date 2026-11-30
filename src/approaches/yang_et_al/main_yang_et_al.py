@@ -7,9 +7,15 @@ import re
 from pathlib import Path
 from datetime import datetime
 import numpy as np
+import yaml
 
-project_root = "/home/arbeit/Dokumente/master_thesis/"
-sys.path.insert(0, project_root)
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+RUN_BATCH_CONFIG_PATH = PROJECT_ROOT / "scripts" / "run_batch_config.yaml"
+with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
+	RUN_BATCH_CONFIG = yaml.safe_load(handle)
+YANG_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["yang"]["settings"]
 
 from src.approaches.yang_et_al.utils.utils_face_tracking import track_face, filter_out_pixels_below_threshold_in_roi_pixel_data, save_threshold_snapshot
 from src.approaches.yang_et_al.utils.utils_spatial_temporal_graph import build_block_features_from_roi_pixel_data, build_spatiotemporal_graph, add_centroids_to_roi_data, denoise_via_laplacian
@@ -30,24 +36,19 @@ from src.approaches.new_approach.utils_water_experiment import (
 	get_water_timestamps_path,
 )
 
-CONFIGS_PATH = os.environ.get("YANG_CONFIG_PATH", "src/approaches/yang_et_al/configs_yang_et_al.yaml")
-# Where plots are written. run_batch sets YANG_PLOTS_SAVE_DIR per run; when running
-# this script directly the env var is unset, so fall back to a default directory so
-# plots are ONLY saved (never shown via plt.show()), matching the batch behaviour.
-PLOTS_SAVE_DIR = os.environ.get(
-	"YANG_PLOTS_SAVE_DIR",
-	str(Path(project_root) / "saved_results" / "yang_et_al" / "plots"),
+CONFIGS_PATH = os.environ.get("YANG_CONFIG_PATH")
+if not CONFIGS_PATH:
+	raise RuntimeError("YANG_CONFIG_PATH is required; run the Yang pipeline through scripts/run_batch.py.")
+PLOTS_SAVE_DIR = os.environ.get("YANG_PLOTS_SAVE_DIR") or str(
+	PROJECT_ROOT / RUN_BATCH_CONFIG["paths"]["yang_default_plots_dir"]
 )
 
 # Get configurations
 configs = Config.from_yaml(CONFIGS_PATH)
 
-RUN_RANDOM_PARALLEL = False
-RANDOM_SEED = 42
-# Water experiment: when True, the chosen PCA component is saved twice — once plain
-# (chosen_component.png) and once with the high-temperature time spans from the
-# new-approach water experiment shaded a slight blue (chosen_component_highlighted.png).
-WATER_EXPERIMENT = True
+RUN_RANDOM_PARALLEL = YANG_SETTINGS["run_random_parallel"]
+RANDOM_SEED = YANG_SETTINGS["random_seed"]
+WATER_EXPERIMENT = YANG_SETTINGS["water_experiment"]
 
 
 def _env_flag(name: str, default: bool) -> bool:
@@ -67,11 +68,16 @@ def _parse_threshold(value: str):
 # Whether to use the tracker-based ROI detection (else MediaPipe facemesh). When
 # launched by run_batch this is set via YANG_APPLY_TRACKER_LANDMARK_DETECTION
 # (1 when the roi name starts with "tracker" and the pipeline is "yang").
-APPLY_TRACKER_LANDMARK_DETECTION = _env_flag("YANG_APPLY_TRACKER_LANDMARK_DETECTION", True)
+if "YANG_APPLY_TRACKER_LANDMARK_DETECTION" not in os.environ:
+	raise RuntimeError("Yang must be launched through scripts/run_batch.py.")
+APPLY_TRACKER_LANDMARK_DETECTION = _env_flag("YANG_APPLY_TRACKER_LANDMARK_DETECTION", False)
 # Temperature threshold (only keep pixels above it) used with tracker landmark
 # detection. Camera-dependent; run_batch sets YANG_THRESHOLD_VALUE per camera.
-THRESHOLD_VALUE = _parse_threshold(os.environ.get("YANG_THRESHOLD_VALUE", "29"))
-print("Hardcoded parameters in main_yang_et_al.py:")
+threshold_value = os.environ.get("YANG_THRESHOLD_VALUE")
+if threshold_value is None:
+	raise RuntimeError("YANG_THRESHOLD_VALUE was not supplied by scripts/run_batch.py.")
+THRESHOLD_VALUE = _parse_threshold(threshold_value)
+print("Yang parameters loaded for this run:")
 print(f"RUN_RANDOM_PARALLEL: {RUN_RANDOM_PARALLEL}")
 print(f"RANDOM_SEED: {RANDOM_SEED}")
 print(f"APPLY_TRACKER_LANDMARK_DETECTION: {APPLY_TRACKER_LANDMARK_DETECTION}")
@@ -82,16 +88,7 @@ print(f"PLOTS_SAVE_DIR: {PLOTS_SAVE_DIR}")
 # rows x rows grid of sub-ROIs (each sub-ROI becomes its own graph building
 # block) and a sub-ROI overlay video + first-frame image are saved
 # (mirroring main_new_approach).
-SUBROI_GRID_ROWS_BY_ROI = {
-	"forehead": 3,
-	"left_forehead": 2,
-	"right_forehead": 2,
-	"glabella": 2,
-	"manual_rectangle_front_view": 6,
-	"manual_rectangle": 2,
-	"manual_rectangle_forehead": 2,
-	"roi_signal_water": 2
-}
+SUBROI_GRID_ROWS_BY_ROI = YANG_SETTINGS["subroi_grid_rows_by_roi"]
 
 # IMPORTANT: Each ROI represents one building block in the graph
 # If ROIs are detected with mediapipe, they have to be set accordingly (e.g. 16 ROIs for 16 building blocks)
@@ -132,7 +129,7 @@ else:
 # If a single ROI from SUBROI_GRID_ROWS_BY_ROI is used, split it into sub-ROIs so
 # each sub-ROI becomes its own graph building block; also save the sub-ROI overlay
 # video + first-frame image (as in main_new_approach).
-overlay_output_dir = PLOTS_SAVE_DIR or str(Path(project_root) / "saved_results" / "yang_et_al" / "plots")
+overlay_output_dir = PLOTS_SAVE_DIR
 roi_pixel_data, _was_split_into_subrois = maybe_split_single_roi_and_save_overlay(
 	roi_pixel_data,
 	configs,
@@ -391,7 +388,7 @@ try:
 	# (e.g. saved_results/nair_et_al/results/vario). The camera name is provided
 	# by run_batch via the CAMERA_NAME env var; falls back to "unknown".
 	camera_name = os.environ.get("CAMERA_NAME", "unknown") or "unknown"
-	save_root = Path(project_root) / "saved_results" / "yang_et_al" / "results" / camera_name
+	save_root = PROJECT_ROOT / RUN_BATCH_CONFIG["paths"]["yang_results_dir"] / camera_name
 	save_root.mkdir(parents=True, exist_ok=True) 
 	# Build descriptive filename: signalName_roiName_timespan
 	signal_path_cfg = getattr(configs, "path_gray_frames", "") or ""
