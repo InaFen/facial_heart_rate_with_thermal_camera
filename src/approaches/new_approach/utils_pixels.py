@@ -4,11 +4,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
-import numpy as np
-import matplotlib.pyplot as plt
 from scipy.signal import welch, find_peaks
-import numpy as np
-from scipy.signal import butter, filtfilt
 
 from src.approaches.yang_et_al.utils_post_processing import apply_butterworth_bandpass_filter
 
@@ -729,51 +725,6 @@ def interpolate_small_gaps(signal, max_gap_frames):
     return signal
 
 
-def highpass_subroi_means(
-    subroi_means,
-    fs,
-    cutoff=0.7,
-    order=4,
-    max_gap_frames=5,
-    max_missing_fraction=0.2,
-):
-    nyquist = fs / 2
-    b, a = butter(order, cutoff / nyquist, btype="high")
-
-    filtered = np.full_like(subroi_means, np.nan, dtype=float)
-
-    for cell in range(subroi_means.shape[1]):
-
-        signal = subroi_means[:, cell]
-
-        # interpolate only small gaps
-        signal_interp = interpolate_small_gaps(
-            signal,
-            max_gap_frames=max_gap_frames,
-        )
-
-        remaining_missing = np.mean(~np.isfinite(signal_interp))
-
-        # reject signal if too much missing data remains
-        if remaining_missing > max_missing_fraction:
-            continue
-
-        valid = np.isfinite(signal_interp)
-
-        if valid.sum() < 3 * max(len(a), len(b)):
-            continue
-
-        filtered_signal = filtfilt(
-            b,
-            a,
-            signal_interp[valid],
-        )
-
-        filtered[valid, cell] = filtered_signal
-
-    return filtered
-
-
 def plot_subroi_psds(
     subroi_means,
     fs,
@@ -904,49 +855,6 @@ def bandpass_subroi_means(
     return filtered
 
 
-def select_best_subroi_by_hr_band_power(
-    subroi_signals,
-    fs,
-    hr_band=(0.7, 3.0),
-):
-    """
-    Select the sub-ROI whose signal has the highest fraction of power
-    within the heart-rate frequency band.
-
-    Parameters
-    ----------
-    subroi_signals : array, shape (T, N)
-        One signal per sub-ROI.
-    fs : float
-        Sampling frequency in Hz.
-    hr_band : tuple(float, float)
-        Heart-rate band in Hz (default: 0.7–3.0 Hz = 42–180 bpm).
-
-    Returns
-    -------
-    best_idx : int
-        Index of the selected sub-ROI.
-    band_power_ratios : ndarray, shape (N,)
-        HR-band power / total power for each sub-ROI.
-    """
-
-    band_power_ratios = compute_hr_band_power_ratios(subroi_signals, fs, hr_band)
-
-    if not np.any(np.isfinite(band_power_ratios)):
-        raise ValueError(
-            "No usable sub-ROI signal for HR-band selection: every sub-ROI is "
-            "empty or has no power. This usually means the sub-ROI grid is too "
-            "fine (too many empty cells) or too much of the signal is missing. "
-            "Try a coarser SUBROI_GRID, or relax max_gap_frames / "
-            "max_missing_fraction in bandpass_subroi_means."
-        )
-
-    best_idx = int(np.nanargmax(band_power_ratios))
-    print(f"Selected sub-ROI {best_idx} with HR-band power ratio {band_power_ratios[best_idx]:.3f}")
-
-    return best_idx, band_power_ratios
-
-
 def _normalize_01(values):
     """Min-max normalise a 1D array to [0, 1], ignoring NaNs.
 
@@ -970,8 +878,7 @@ def _normalize_01(values):
 def compute_hr_band_power_ratios(subroi_signals, fs, hr_band=(0.7, 3.0)):
     """HR-band power / total power for each sub-ROI (NaN where unusable).
 
-    Factored out of :func:`select_best_subroi_by_hr_band_power` so the same ratio can
-    be reused by the combined selector without recomputing it.
+    Used by the combined selector without recomputing the PSD metrics.
     """
     n_subrois = subroi_signals.shape[1]
     band_power_ratios = np.full(n_subrois, np.nan)

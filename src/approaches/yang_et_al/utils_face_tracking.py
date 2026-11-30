@@ -305,61 +305,6 @@ class STCTracker:
 # ROI BLOCK EXTRACTION
 # ============================================================
 
-def extract_block_means(
-    frame: np.ndarray,
-    center: tuple[int, int],
-    grid_size: int,
-    block_size: int,
-):
-    """
-    Extract M block-averaged thermal signals.
-    """
-
-    if frame.ndim == 3:
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = frame
-
-    cx, cy = center
-
-    half_grid = grid_size // 2
-
-    values = []
-
-    for gy in range(-half_grid, half_grid + 1):
-
-        for gx in range(-half_grid, half_grid + 1):
-
-            x0 = int(
-                cx + gx * block_size
-                - block_size // 2
-            )
-
-            y0 = int(
-                cy + gy * block_size
-                - block_size // 2
-            )
-
-            x1 = x0 + block_size
-            y1 = y0 + block_size
-
-            x0 = max(0, x0)
-            y0 = max(0, y0)
-
-            x1 = min(gray.shape[1], x1)
-            y1 = min(gray.shape[0], y1)
-
-            block = gray[y0:y1, x0:x1]
-
-            if block.size == 0:
-                values.append(np.nan)
-            else:
-                values.append(
-                    float(np.mean(block))
-                )
-
-    return np.array(values, dtype=np.float32)
-
 
 # ============================================================
 # MAIN PIPELINE
@@ -646,60 +591,6 @@ def track_face(
     print("Frames processed:", len(roi_pixel_log))
 
     return roi_pixel_log
-
-
-def filter_out_pixels_below_threshold(video_path, output_path="threshold_output.mp4", threshold_value=150):
-    """
-    Process a thermal video and keep only pixels above a threshold.
-
-    Parameters:
-        video_path (str): Path to input thermal video
-        output_path (str): Path to save output video
-        threshold_value (int): Pixel intensity threshold (0-255)
-    """
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        raise ValueError(f"Cannot open video: {video_path}")
-
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-
-    # Output video writer
-    writer = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
-
-    frame_idx = 0
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
-        # Convert to grayscale (thermal intensity)
-        if len(frame.shape) == 3:
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        else:
-            gray = frame
-
-        # Threshold: keep only pixels above the threshold
-        mask = cv2.threshold(gray, threshold_value, 255, cv2.THRESH_BINARY)[1]
-
-        # Optional: remove small noise
-        kernel = np.ones((3,3), np.uint8)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
-
-        # Apply mask to frame
-        face_only = cv2.bitwise_and(gray, gray, mask=mask)
-
-        # Convert back to BGR for video writer
-        frame_out = cv2.cvtColor(face_only, cv2.COLOR_GRAY2BGR)
-
-        writer.write(frame_out)
-        frame_idx += 1
-
-    cap.release()
-    writer.release()
-    print(f"Processed video saved to: {output_path}")
-    return output_path
 
 
 def filter_out_pixels_below_threshold_in_roi_pixel_data(roi_pixel_data, threshold_value=150, output_video_path=None, fps=None):

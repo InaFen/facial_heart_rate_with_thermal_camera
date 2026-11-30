@@ -1,7 +1,6 @@
 import cv2
 import dlib
 import numpy as np
-import mediapipe as mp
 from imutils import face_utils, resize as imutils_resize
 
 
