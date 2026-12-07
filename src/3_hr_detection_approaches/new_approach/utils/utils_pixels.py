@@ -1,3 +1,13 @@
+"""Functionality:
+
+Splits ROI pixels into sub-ROIs, computes temperature signals and quality metrics,
+and creates filtered-signal plots and ROI visualizations.
+
+Usage:
+    These helpers are called by the new-approach pipeline after ROI extraction.
+    Grid, filter, and output settings are passed from the pipeline configuration.
+"""
+
 import os
 from pathlib import Path
 

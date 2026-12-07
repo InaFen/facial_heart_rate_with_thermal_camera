@@ -1,3 +1,12 @@
+"""Functionality:
+
+Loads a saved ground-truth signal, sampling frequency, and units from an NPZ file.
+
+Usage:
+    Call ``load_ground_truth_signal_and_fs`` with the configured NPZ path wherever
+    ground-truth metadata is needed.
+"""
+
 import numpy as np
 import numpy.typing as npt
 

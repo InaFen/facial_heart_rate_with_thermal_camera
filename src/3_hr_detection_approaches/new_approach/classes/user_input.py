@@ -1,7 +1,11 @@
-"""
-Configuration loader for heart rate detection pipeline.
+"""Functionality:
 
-Reads configuration from YAML file and provides easy access to all settings.
+Loads per-recording YAML settings into a typed configuration object for the
+heart-rate detection pipeline.
+
+Usage:
+    The pipeline and batch runner load configurations through ``Config.from_yaml``.
+    Provide the recording, ground-truth, and output paths in the configuration.
 """
 
 from pathlib import Path

@@ -1,4 +1,13 @@
 
+"""Functionality:
+
+Sorts timestamp-named Lepton ``.gray`` frames, including names marked as interpolated.
+
+Usage:
+    Call ``sort_grayfiles_with_interpolations`` with the configured directory
+    containing the frame files.
+"""
+
 import os
 
 def sort_grayfiles_with_interpolations(path_gray_images: str) -> (list[int], list[str]):

@@ -1,4 +1,11 @@
-"""Interactive manual ROI selection backends (browser and OpenCV GUI).
+"""Functionality:
+
+Provides interactive manual ROI selection backends using a browser or OpenCV GUI.
+
+Usage:
+    Call ``select_roi_geometry`` from an ROI pipeline, then pass the returned
+    geometry to ``build_manual_roi_mask``. The backend can be selected explicitly
+    or through ``MANUAL_ROI_BACKEND``.
 
 This module centralizes the *interactive* part of manual ROI drawing so the
 heavy frame-reading functions (gray/asc/npy) only have to:

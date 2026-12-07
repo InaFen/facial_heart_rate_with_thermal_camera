@@ -1,4 +1,11 @@
-"""Shared helpers for the water experiment.
+"""Functionality:
+
+Shares high-temperature time bands across the new, Yang, and Nair pipelines.
+
+Usage:
+    The new-approach pipeline saves the bands and the Yang/Nair pipelines load them
+    for plot highlighting. Set ``WATER_EXPERIMENT_TIMESTAMPS_PATH`` to override the
+    default output path.
 
 The new-approach pipeline determines, from the RAW signal of the selected sub-ROI,
 every frame whose temperature is >= a threshold ("high-temperature" frames) and

@@ -1,4 +1,14 @@
 
+"""Functionality:
+
+Detects or loads facial ROI masks from thermal recordings and extracts pixel-level
+temperature signals for each ROI.
+
+Usage:
+    Called by the new, Nair, and Yang pipelines. It accepts per-recording settings
+    through the shared ``Config`` object.
+"""
+
 from typing import Dict, List
 import os
 from pathlib import Path
