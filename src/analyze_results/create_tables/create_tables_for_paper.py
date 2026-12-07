@@ -88,7 +88,7 @@ try:  # normal package import (python -m src.metrics.create_tables_for_paper)
         _variant_has_data,
         _variant_score_row,
     )
-    from src.metrics.analyze_results.summarize_metrics import (
+    from src.analyze_results.summarize_metrics import (
         COMPOSITE_METRICS,
         IGNORED_APPROACH_ROIS,
         group_scores,
@@ -114,7 +114,7 @@ except ModuleNotFoundError:  # allow running this file directly
         _variant_has_data,
         _variant_score_row,
     )
-    from src.metrics.analyze_results.summarize_metrics import (
+    from src.analyze_results.summarize_metrics import (
         COMPOSITE_METRICS,
         IGNORED_APPROACH_ROIS,
         group_scores,

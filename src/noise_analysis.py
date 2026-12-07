@@ -42,9 +42,9 @@ from scipy import stats, signal
 from scipy.ndimage import gaussian_filter
 
 try:
-	from .cameras_pipelines.mwir.data_extraction import extract_thermal_data
+	from .cameras_pipelines.data_extraction_mwir import extract_thermal_data
 except ImportError:  # pragma: no cover - allows running the file directly
-	from cameras_pipelines.mwir.data_extraction import extract_thermal_data
+	from src.cameras_pipelines.data_extraction_mwir import extract_thermal_data
 
 try:
 	from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
