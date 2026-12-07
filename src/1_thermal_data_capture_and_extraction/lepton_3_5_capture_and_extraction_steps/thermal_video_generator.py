@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """
-thermal_video_generator.py
+Functionality:
 
 Loads raw Y16 .gray frames from a directory, processes them (removes telemetry lines,
 applies colormap), and outputs a thermal video in MP4 or other format.
 
 Usage:
-    python3 thermal_video_generator.py --input-dir /path/to/gray/frames --output video.mp4 [--fps 9] [--colormap turbo]
+    run main() function, adapt parameters in main() and initially the PROJECT_ROOT path to your project root.
 """
 
-import glob
 import os
 import sys
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-PROJECT_ROOT = "/home/arbeit/Dokumente/master_thesis/"
+PROJECT_ROOT = "path/to/project/root"  # Replace with actual project root path
 sys.path.insert(0, PROJECT_ROOT)
 
 from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
@@ -160,8 +158,8 @@ def create_thermal_video(input_dir, output_file, fps=9, width=160, height=120):
 
 def main():
 
-    input_dir = "/data3/ina/Wasserhahn/05032026_Wasserhahn_interpolated"
-    output = "/data3/ina/Wasserhahn/05032026_Wasserhahn_interpolated.mp4"
+    input_dir = "path/to/gray/frames"  # Replace with actual path to .gray files
+    output = "output_video.mp4"  # Replace with desired output video path
     fps =8.76 # based on findings in get_consistent_fps_for_gray_images.py
     width = 160
     height = 120
@@ -174,7 +172,7 @@ def main():
     if output_dir and not os.path.isdir(output_dir):
         os.makedirs(output_dir, exist_ok=True)
 
-    #plot_greyscale_frame("data/lepton/processed_lepton_data/05032026_Wasserhahn_interpolated/0001391667.gray")
+    plot_greyscale_frame("path/to/gray/frames/gray_frame.gray")
 
     create_thermal_video(
         input_dir,

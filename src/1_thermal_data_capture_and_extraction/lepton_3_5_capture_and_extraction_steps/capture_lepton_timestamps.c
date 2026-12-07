@@ -38,10 +38,10 @@
  * - This program looks first at the second-to-last line (common on PureThermal),
  *   then the last line, and falls back to the first lines if telemetry-at-start.
  *
- * Quick usage examples:
- *   gcc -std=c11 -O2 -Wall src/video_processing_methods/capture_lepton_timestamps.c -o capture_lepton_timestamps 
+ * Quick usage examples, duration in seconds:
+ *   gcc -std=c11 -O2 -Wall src/1_thermal_data_capture_and_extraction/lepton_3_5_capture_and_extraction_steps/capture_lepton_timestamps.c -o src/1_thermal_data_capture_and_extraction/lepton_3_5_capture_and_extraction_steps/capture_lepton_timestamps 
  *
- *   ./capture_lepton_timestamps --device /dev/v4l/by-id/usb-GroupGets_PureThermal__fw:v1.3.0__80030034-5101-3133-3332-373300000000-video-index0 --duration 60 --telemetry end --width 160 --height 122 --save-ts /home/arbeit/Dokumente/master_thesis/data/lepton/raw_lepton_data/temp/
+ *   ./capture_lepton_timestamps --device put_path_to_device_here --duration 60 --telemetry end --width 160 --height 122 --save-ts put_saving_path_here
  */
 
 struct buffer {

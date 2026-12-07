@@ -1,14 +1,20 @@
+/*
+ *Functionality:
+ * Reads a Lepton Y16 .gray frame and decodes its telemetry, including gain,
+ * TLinear, AGC, video format, and FFC status; it can also dump raw telemetry words.
+ *
+ * Usage:
+ *
+ * gcc -std=c11 -O2 -Wall src/1_thermal_data_capture_and_extraction/lepton_3_5_capture_and_extraction_steps/read_lepton_telemetry.c -o src/1_thermal_data_capture_and_extraction/lepton_3_5_capture_and_extraction_steps/read_lepton_telemetry
+ *./read_lepton_telemetry --file /path/to/frame.gray --width 160 --height 122 --telemetry end --telemetry-rows 3 --dump-telemetry-all
+*/
+
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/*
-*  *   gcc -std=c11 -O2 -Wall src/video_processing_methods/read_lepton_telemetry.c -o read_lepton_telemetry 
-*./read_lepton_telemetry --file /path/to/frame.gray --width 160 --height 122 --telemetry end --telemetry-rows 3 --dump-telemetry-all
-*/
 
 typedef enum { TELEMETRY_AT_START = 0, TELEMETRY_AT_END = 1 } telemetry_loc_t;
 

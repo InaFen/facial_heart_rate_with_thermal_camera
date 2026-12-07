@@ -1,136 +1,36 @@
-# Get a thermal video with a consistent FPS
+# Lepton 3.5 capture and extraction
 
-## First step: Record frames with src/video_processing_methods/capture_lepton_timestamps
-e.g. 
-s. description in file
+Use the raw `.gray` frames for temperature analysis. The generated video is primarily
+for visual review and ROI selection.
 
-to see what is recorded while the recording:
-after file above is started, start live_thermal_viewer.py
+## 1. Capture timestamped `.gray` frames
 
-## Second step: Interpolate if needed to get consistent FPS
-src/video_processing_methods/get_consistent_fps_for_gray_images.py
+Capture Lepton Y16 frames with camera timestamps for later timing analysis.
+Compile and run `capture_lepton_timestamps.c`.
 
-## Third step:
-Create video with src/video_processing_methods/thermal_video_generator.py
+See the file for instructions on how to run it.
 
-The video is used to get the ROIs but the .gray files are used to get actual temperature
+## 2. Interpolate missing frames and estimate FPS
 
-## Optional step:
-Get telemetry information by running read_lepton_telemtry.c
-Caution: Everything besides the dump might not be accurate in its conclusions (e.g. whether FFC activated or not - interpretation might not be correct)
-Meaning can be seen and double-checked in Lepton_Engineering_Datasheet
+The camera shuttering of the Lepton 3.5 can cause missing frames. To interpolate these
+frames and get a consistent frame rate (FPS), run `get_consistent_fps_for_gray_images.py`.
 
-Information from ChatGPT:
-In your dump:
+See the file for instructions on how to run it.
 
-Your label	Lepton name	Meaning
-Row 1	Row A	Status, flags, output format
-Row 2	Row B	Temperatures, calibration, counters
-Row 3	Row C	Gain, radiometry, TLinear, configuration
+## 3. Generate a thermal video
 
-So interpretation is the same as before.
+Combine the processed `.gray` frames into a video for visual review by running
+`thermal_video_generator.py`.
 
-ROW 3 (your Row 3) — configuration & radiometry
+See the file for instructions on how to run it.
 
-This is the most important row.
+## Additional tools
 
-Gain mode (C5)
-Row 3[5] = 0000
+- `read_lepton_telemetry.c` decodes telemetry fields from a `.gray` frame. See the
+  file for compilation and usage instructions; verify telemetry interpretations
+  against the Lepton engineering documentation.
+- `additional_steps/live_camera_display.py` displays a live camera feed.
+- `additional_steps/live_thermal_viewer.py` displays new `.gray` frames from a directory.
+- `additional_steps/cut_video.py` extracts a time segment from a video.
 
-
-→ High gain selected
-
-Effective gain mode (C6)
-Row 3[6] = 0000
-
-
-→ High gain actually active
-
-✅ No auto-gain switching
-✅ Maximum sensitivity
-
-TLinear enable (C48)
-Row 3[48] = 0001
-
-
-→ TLinear enabled
-
-TLinear resolution (C49)
-Row 3[49] = 0001
-
-
-→ 0.01 K resolution
-
-✅ Radiometry enabled
-✅ Highest available thermal resolution
-
-Radiometric stability indicators
-Row 3[52–54] ≈ 7301 7309 72F5
-
-
-These are internal temperature references, not errors.
-Values are stable and close → thermal equilibrium.
-
-ROW 1 (your Row 1) — status & output
-Status word (A4)
-Row 1[4] = 73BC
-
-
-Key bits:
-
-Bit	Meaning	Value
-12	AGC enabled	0
-3	FFC desired	0
-4–5	FFC state	idle
-
-✅ AGC disabled
-✅ No FFC happening
-✅ Radiometric data valid
-
-Video output format (A72–A73)
-
-From Row 1:
-
-Row 1[72] ≈ 736B
-Row 1[73] ≈ 736F
-
-
-Interpreted enum:
-
-RAW14
-
-✅ Full 14-bit data preserved
-✅ No RGB / AGC pipeline active
-
-ROW 2 (your Row 2) — calibration & temperatures
-
-This row contains:
-
-FPA temperature
-
-Housing temperature
-
-Shutter calibration constants
-
-Timing counters
-
-Factory calibration values
-
-Example:
-
-Row 2[1] = 5236
-
-
-This is an internal ADC temperature representation, not scene temperature.
-
-Nothing here indicates:
-
-Errors
-
-Over-temperature
-
-Calibration failure
-
-✅ Normal operation
-
- 
+See each file for instructions on how to use it.

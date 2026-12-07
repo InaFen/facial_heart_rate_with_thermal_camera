@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""
-Live thermal viewer - displays .gray frames as they are captured.
+"""Functionality:
+
+Monitors a directory for new 16-bit Lepton ``.gray`` frames, converts TLinear values
+to Celsius, and displays the newest frame with temperature information.
 
 Usage:
-    python src/video_processing_methods/live_thermal_viewer.py /home/arbeit/Dokumente/master_thesis/data/lepton/raw_lepton_data/22052026/temp/
+    ``python live_thermal_viewer.py /path/to/gray_frames/``
 
-This will monitor the directory for new .gray files and display them in real-time.
-Press 'q' to quit, 's' to save a screenshot of the current frame.
+    Press ``q`` to quit, ``s`` to save a screenshot, ``a`` to toggle auto-range, and
+    ``r`` to reset the temperature range.
 """
 
 import cv2

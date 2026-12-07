@@ -1,3 +1,14 @@
+"""Functionality:
+
+Displays a live Lepton 3.5 feed using the ``pylepton`` SPI backend or a V4L2 video
+device. Supports colormaps, intensity limits, frame-rate limiting, and image flipping.
+
+Usage:
+    Run this script with Python and select a backend/device as needed, for example:
+    ``python live_camera_display.py --backend v4l2 --video-device /dev/videoX``.
+    Replace the stand-in device paths with the paths for your camera.
+"""
+
 import argparse
 import time
 
@@ -142,8 +153,8 @@ def stream_lepton_live(backend, spi_device, video_device, colormap, min_val, max
 def main():
     parser = argparse.ArgumentParser(description="Live display for Lepton 3.5 thermal camera")
     parser.add_argument("--backend", choices=["auto", "pylepton", "v4l2"], default="auto")
-    parser.add_argument("--spi-device", default="/dev/spidev0.0")
-    parser.add_argument("--video-device", default="/dev/v4l/by-id/usb-GroupGets_PureThermal__fw:v1.3.0__80030034-5101-3133-3332-373300000000-video-index0")
+    parser.add_argument("--spi-device", default="/dev/spidevX.Y")
+    parser.add_argument("--video-device", default="/dev/videoX")
     parser.add_argument("--colormap", choices=["inferno", "jet", "turbo", "none"], default="inferno")
     parser.add_argument("--min", type=float, default=None, dest="min_val")
     parser.add_argument("--max", type=float, default=None, dest="max_val")

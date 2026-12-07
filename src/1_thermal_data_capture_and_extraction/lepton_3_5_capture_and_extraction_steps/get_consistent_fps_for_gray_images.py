@@ -1,3 +1,18 @@
+"""
+Functionality:
+
+Copies timestamped thermal .gray frames and interpolates missing frames to match expected intervals. 
+It then estimates and reports the recording’s FPS from frame timestamps.
+
+Usage:
+
+Set the input/output directories and expected frame intervals (in milliseconds) in the
+``__main__`` block, then run this script with Python. The input directory should contain
+timestamp-named 160x122 Y16 ``.gray`` frames. The script copies them to the output
+directory, interpolates missing frames, and reports the estimated FPS. Use a separate
+output directory; existing files there are not overwritten.
+"""
+
 import os
 from collections import Counter
 import numpy as np
@@ -12,7 +27,7 @@ def load_gray_frame(file_path) -> np.ndarray:
     Returns:
         numpy array of shape (120, 160) with 16-bit values"""
     
-    # print("[Warning] The frame to be loaded is expected to be in 160x122 Y16 format.")
+    print("[Warning] The frame to be loaded is expected to be in 160x122 Y16 format.")
     with open(file_path, 'rb') as f:
         frame_data = np.frombuffer(f.read(), dtype=np.uint16).reshape((122, 160))
     # Strip telemetry lines (last 2 rows) to get 160x120 image
@@ -27,7 +42,7 @@ def save_gray_frame(frame, file_path) -> None:
     Returns:
         None
     """
-    # print("[Warning] The frame to be saved is expected to be in 160x122 Y16 format.")
+    print("[Warning] The frame to be saved is expected to be in 160x122 Y16 format.")
     # Add 2 rows of zeros for telemetry to make it 160x122
     frame_with_telemetry = np.vstack([frame, np.zeros((2, 160), dtype=np.uint16)])
     if os.path.exists(file_path):
@@ -176,8 +191,8 @@ def get_fps_of_frames_in_directory(path_gray_images: str) -> float:
     
     
 if __name__ == "__main__":
-    path_original_gray_images = "/data3/ina/Wasserhahn/05032026_Wasserhahn"
-    path_frames_interpolated = "/data3/ina/Wasserhahn/05032026_Wasserhahn_interpolated"
+    path_original_gray_images = "put_path_to_original_gray_images_here"
+    path_frames_interpolated = "put_path_to_interpolated_frames_here"
 
     expected_timedifference = [114, 115] # in ms, an inaccuracy of 1 ms can be expected
 
