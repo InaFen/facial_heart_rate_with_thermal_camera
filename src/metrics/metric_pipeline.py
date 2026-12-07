@@ -1,12 +1,7 @@
 """Metric pipeline for comparing predicted signals with ground truth.
 
-Functions:
-- resample_signal: resample a 1D signal from one sampling rate to another using linear interpolation.
-- compute_regression_metrics: RMSE, MAE, R2
-- compute_ks_pvalue: two-sample KS p-value between distributions of signals
-- bland_altman: compute mean difference and limits of agreement and optionally plot
-- evaluate_predictions: high-level function that takes ground truth (signal, fs) and
-  predicted signal (signal, fs) and returns metrics and optionally shows/saves Bland-Altman plot.
+The evaluation orchestration lives here; reusable signal metrics, batch filters,
+CSV helpers, and F1-score helpers are grouped under ``metrics/utils``.
 
 Assumptions:
 - Ground truth format follows `load_ground_truth_signal` (ndarray, fs).
@@ -21,6 +16,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
+import zlib
 import numpy as np
 import numpy.typing as npt
 
@@ -35,7 +31,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
-from scipy import stats
 
 try:
     from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
@@ -56,6 +51,24 @@ except ModuleNotFoundError:  # pragma: no cover - allows running the file direct
 from helpers_metric_pipeline import save_single_plot
 from utils.f1_score_functions import compute_distance_based_f1_score, plot_distance_based_peak_matching
 from utils.csv_helpers import _rewrite_csv_with_canonical_header, _select_files_by_existing_entries, append_metrics_summary_row
+from utils.batch_filters import (
+    APPROACH_ALIASES,
+    _camera_subfolder_of,
+    _matches_individual_filter,
+    _matches_roi_filter,
+    _normalize_approaches,
+    _normalize_camera_filter,
+    _normalize_individual_filter,
+    _normalize_roi_filter,
+)
+from utils.signal_metrics import (
+    bland_altman,
+    compute_ks_pvalue,
+    compute_metrics_with_optional_bland_altman,
+    compute_regression_metrics,
+    evaluate_predictions,
+    resample_signal,
+)
 
 # Global defaults (previously set inside __main__); make available to all functions
 PEAK_PROMINENCE_SIGNAL = 0.0#0.5 # absolute floor for the predicted-signal peak prominence
@@ -142,19 +155,6 @@ DEFAULT_PLOT_BLAND_ALTMAN = True
 #                   pathological ECG. Requires the 'py-ecg-detectors' package.
 DEFAULT_GT_PEAK_METHOD = "find_peaks"
 
-# Map the short approach aliases used by scripts/run_batch.py ("new"/"yang"/"nair")
-# to the full approach folder names used here, so either form may be passed to
-# ``batch_evaluate_folder_structure`` (e.g. approaches=("new",) == ("new_approach",)).
-APPROACH_ALIASES: dict[str, str] = {
-    "new": "new_approach",
-    "new_approach": "new_approach",
-    "yang": "yang_et_al",
-    "yang_et_al": "yang_et_al",
-    "nair": "nair_et_al",
-    "nair_et_al": "nair_et_al",
-}
-
-
 from pathlib import Path
 
 
@@ -228,126 +228,6 @@ def _should_drop_every_second_signal_peak(source_path: str | Path | None) -> boo
     return False
 
 
-def _normalize_approaches(approaches: tuple[str, ...] | str) -> tuple[str, ...]:
-    """Map approach names through ``APPROACH_ALIASES`` (short -> full folder names).
-
-    Accepts a single string or an iterable of names so either the short run_batch
-    aliases ("new"/"yang"/"nair") or the full folder names ("new_approach"/...) work.
-    Unknown names are passed through unchanged (so custom folders still resolve).
-    """
-    if isinstance(approaches, str):
-        approaches = (approaches,)
-    normalized: list[str] = []
-    for approach in approaches:
-        key = str(approach).strip().lower()
-        normalized.append(APPROACH_ALIASES.get(key, key))
-    return tuple(normalized)
-
-
-def _normalize_camera_filter(
-    cameras: tuple[str, ...] | str | None,
-) -> set[str] | None:
-    """Return a lowercase set of camera names to keep, or ``None`` for all cameras.
-
-    Accepts a single string, an iterable, or ``None``. Empty / ``None`` entries are
-    dropped; if nothing usable remains the result is ``None`` (meaning no filtering).
-    """
-    if cameras is None:
-        return None
-    if isinstance(cameras, str):
-        cameras = (cameras,)
-    filtered = {
-        str(camera).strip().lower()
-        for camera in cameras
-        if camera is not None and str(camera).strip()
-    }
-    return filtered or None
-
-
-def _camera_subfolder_of(path: Path, results_dir: Path) -> str:
-    """Return the camera subfolder name (e.g. "mwir") of ``path`` under ``results_dir``.
-
-    npz files live at ``<results_dir>/<camera>/.../*.npz``; the camera is the first
-    path component relative to ``results_dir``. Returns "" when ``path`` is not nested
-    in a subfolder (or not under ``results_dir``), so such files are simply excluded
-    by any camera filter.
-    """
-    try:
-        relative = path.relative_to(results_dir)
-    except ValueError:
-        return ""
-    return relative.parts[0].lower() if len(relative.parts) >= 2 else ""
-
-
-def _normalize_individual_filter(
-    individuals: tuple[str, ...] | str | None,
-) -> set[str] | None:
-    """Return a lowercase set of individual name fragments to keep, or ``None`` for all.
-
-    Accepts a single string, an iterable, or ``None``. Each entry is matched as a
-    case-insensitive substring against the npz filename (so "Ina" selects every
-    ``Ina_*`` / ``ina*`` recording across cameras, while a precise stem like
-    "Ina_20_4_3" targets a single recording). Empty / ``None`` entries are dropped;
-    if nothing usable remains the result is ``None`` (meaning no filtering).
-    """
-    if individuals is None:
-        return None
-    if isinstance(individuals, str):
-        individuals = (individuals,)
-    filtered = {
-        str(individual).strip().lower()
-        for individual in individuals
-        if individual is not None and str(individual).strip()
-    }
-    return filtered or None
-
-
-def _matches_individual_filter(path: Path, individual_filter: set[str] | None) -> bool:
-    """Return ``True`` if ``path``'s filename matches the individual filter.
-
-    ``individual_filter`` is a set of lowercase substrings; a file matches when its
-    (lowercased) filename contains ANY of them. ``None`` matches every file.
-    """
-    if individual_filter is None:
-        return True
-    name = path.name.lower()
-    return any(fragment in name for fragment in individual_filter)
-
-
-def _normalize_roi_filter(
-    rois: tuple[str, ...] | str | None,
-) -> set[str] | None:
-    """Return a lowercase set of ROI names to keep, or ``None`` for all ROIs."""
-    if rois is None:
-        return None
-    if isinstance(rois, str):
-        rois = (rois,)
-    filtered = {
-        str(roi).strip().lower()
-        for roi in rois
-        if roi is not None and str(roi).strip()
-    }
-    return filtered or None
-
-
-def _matches_roi_filter(path: Path, roi_filter: set[str] | None) -> bool:
-    """Return ``True`` if the ROI stored in the result metadata matches the filter."""
-    if roi_filter is None:
-        return True
-    metadata_path = path.with_suffix(".json")
-    if metadata_path.is_file():
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    else:
-        with np.load(path, allow_pickle=False) as archive:
-            if "metadata" not in archive.files:
-                return False
-            metadata = json.loads(str(archive["metadata"].item()))
-    if not isinstance(metadata, dict):
-        return False
-    roi_name = metadata.get("roi_name")
-    return roi_name is not None and str(roi_name).strip().lower() in roi_filter
-
-
 def detect_ground_truth_peaks(
     gt_segment: np.ndarray,
     fs: float,
@@ -375,9 +255,9 @@ def detect_ground_truth_peaks(
     normalized = str(method).strip().lower()
     if normalized == "staple":
         try:
-            from src.metrics.staple_r_peaks import detect_r_peaks_staple
+            from src.metrics.utils.staple_r_peaks import detect_r_peaks_staple
         except ModuleNotFoundError:  # pragma: no cover - allows running file directly
-            from staple_r_peaks import detect_r_peaks_staple  # type: ignore
+            from src.metrics.utils.staple_r_peaks import detect_r_peaks_staple  # type: ignore
         return detect_r_peaks_staple(gt_segment, fs, min_distance_s=PEAK_DISTANCE_GT)
     if normalized in ("find_peaks", "findpeaks", "scipy", ""):
         min_distance_s = PEAK_DISTANCE_GT
@@ -1057,38 +937,6 @@ def plot_matched_peak_pairs(
     plt.show()
 
 
-def compute_metrics_with_optional_bland_altman(
-    y_true: np.ndarray,
-    y_pred: np.ndarray,
-    plot_bland_altman: bool = False,
-    title: Optional[str] = None,
-) -> Tuple[Dict[str, float], Optional[Dict[str, float]]]:
-    """Compute regression + KS + optional Bland-Altman for paired values."""
-    y_true = np.asarray(y_true, dtype=float)
-    y_pred = np.asarray(y_pred, dtype=float)
-
-    if y_true.size == 0 or y_pred.size == 0:
-        empty_metrics = {
-            "rmse": np.nan,
-            "mae": np.nan,
-            "r2": np.nan,
-            "ks_pvalue": np.nan,
-            "mean_diff": np.nan,
-            "loa_low": np.nan,
-            "loa_high": np.nan,
-            "sd_diff": np.nan,
-            "num_pairs": 0,
-        }
-        return empty_metrics, None
-
-    metrics = compute_regression_metrics(y_true, y_pred)
-    metrics["ks_pvalue"] = compute_ks_pvalue(y_true, y_pred)
-    ba_stats = bland_altman(y_true, y_pred, plot=plot_bland_altman, title=title)
-    metrics.update(ba_stats)
-    metrics["num_pairs"] = int(y_true.size)
-    return metrics, ba_stats
-
-
 def _match_and_score_ihr(
     gt_ihr: np.ndarray,
     gt_ihr_times: np.ndarray,
@@ -1181,154 +1029,6 @@ def _to_json_string(value: object) -> str:
 
 
 
-def resample_signal(sig: np.ndarray, fs_from: float, fs_to: float) -> np.ndarray:
-    """Resample 1D signal from fs_from to fs_to using linear interpolation.
-
-    Assumes signal starts at t=0 and samples are uniformly spaced.
-    """
-    sig = np.asarray(sig, dtype=float)
-    if sig.size == 0:
-        return sig
-    if fs_from == fs_to:
-        return sig
-    duration = len(sig) / float(fs_from)
-    t_from = np.linspace(0.0, duration, num=len(sig), endpoint=False)
-    n_to = int(np.floor(duration * fs_to))
-    if n_to <= 0:
-        return np.array([], dtype=float)
-    t_to = np.linspace(0.0, duration, num=n_to, endpoint=False)
-    resampled = np.interp(t_to, t_from, sig)
-    return resampled
-
-
-def compute_regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
-    """Compute RMSE, MAE and R^2 between two same-length 1D arrays.
-
-    Returns a dict: {"rmse", "mae", "r2"}
-    """
-    y_true = np.asarray(y_true, dtype=float)
-    y_pred = np.asarray(y_pred, dtype=float)
-    if y_true.shape != y_pred.shape:
-        raise ValueError("y_true and y_pred must have the same shape")
-
-    # Remove NaNs pairwise
-    mask = ~np.isnan(y_true) & ~np.isnan(y_pred)
-    if mask.sum() == 0:
-        return {"rmse": np.nan, "mae": np.nan, "r2": np.nan}
-    y_true_f = y_true[mask]
-    y_pred_f = y_pred[mask]
-
-    mse = np.mean((y_true_f - y_pred_f) ** 2)
-    rmse = float(np.sqrt(mse))
-    mae = float(np.mean(np.abs(y_true_f - y_pred_f)))
-
-    ss_res = np.sum((y_true_f - y_pred_f) ** 2)
-    ss_tot = np.sum((y_true_f - np.mean(y_true_f)) ** 2)
-    r2 = float(1.0 - ss_res / ss_tot) if ss_tot > 0 else np.nan
-
-    return {"rmse": rmse, "mae": mae, "r2": r2}
-
-
-def compute_ks_pvalue(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-    """Compute two-sample Kolmogorov-Smirnov test p-value between two arrays.
-
-    Returns p-value. NaNs are removed.
-    """
-    a = np.asarray(y_true).ravel()
-    b = np.asarray(y_pred).ravel()
-    a = a[~np.isnan(a)]
-    b = b[~np.isnan(b)]
-    if a.size == 0 or b.size == 0:
-        return float('nan')
-    _, pvalue = stats.ks_2samp(a, b)
-    return float(pvalue)
-
-
-def bland_altman(y_true: np.ndarray, y_pred: np.ndarray, plot: bool = True, ax: Optional[plt.Axes] = None, title: Optional[str] = None) -> Dict[str, float]:
-    """Compute Bland-Altman statistics and optionally plot.
-
-    Returns dict with: mean_diff, loa_low, loa_high, sd_diff
-    """
-    y_true = np.asarray(y_true, dtype=float)
-    y_pred = np.asarray(y_pred, dtype=float)
-    if y_true.shape != y_pred.shape:
-        raise ValueError("y_true and y_pred must have the same shape")
-
-    mask = ~np.isnan(y_true) & ~np.isnan(y_pred)
-    if mask.sum() == 0:
-        return {"mean_diff": np.nan, "loa_low": np.nan, "loa_high": np.nan, "sd_diff": np.nan}
-
-    t = y_true[mask]
-    p = y_pred[mask]
-    means = (t + p) / 2.0
-    diffs = p - t
-    mean_diff = float(np.mean(diffs))
-    sd_diff = float(np.std(diffs, ddof=1))
-    loa_low = mean_diff - 1.96 * sd_diff
-    loa_high = mean_diff + 1.96 * sd_diff
-
-    if plot:
-        created_local_axis = ax is None
-        if ax is None:
-            _, ax = plt.subplots(figsize=(8, 5))
-        ax.scatter(means, diffs, alpha=0.6)
-        ax.axhline(mean_diff, color='C1', linestyle='--', label=f'Mean diff = {mean_diff:.3f}')
-        ax.axhline(loa_high, color='C2', linestyle='--', label=f'LoA high = {loa_high:.3f}')
-        ax.axhline(loa_low, color='C2', linestyle='--', label=f'LoA low = {loa_low:.3f}')
-        ax.set_xlabel('Mean of methods')
-        ax.set_ylabel('Difference (pred - gt)')
-        ax.set_title(title or 'Bland-Altman Plot')
-        ax.legend()
-        if created_local_axis:
-            plt.tight_layout()
-            plt.show()
-
-    return {"mean_diff": mean_diff, "loa_low": loa_low, "loa_high": loa_high, "sd_diff": sd_diff}
-
-
-def evaluate_predictions(
-    ground_truth_signal: np.ndarray,
-    ground_truth_fs: float,
-    predicted_signal: np.ndarray,
-    predicted_fs: float,
-    align_to_ground_truth: bool = True,
-    plot_bland_altman: bool = True,
-    return_all: bool = True,
-) -> Tuple[Dict[str, float], Optional[Dict[str, float]]]:
-    """High-level evaluation routine.
-
-    - Resamples `predicted_signal` to `ground_truth_fs` if sampling rates differ (linear interp).
-    - Truncates to minimum length.
-    - Computes RMSE, MAE, R2, KS p-value.
-    - Computes Bland-Altman stats and optionally plots.
-
-    Returns (metrics_dict, bland_altman_stats)
-    """
-    gt = np.asarray(ground_truth_signal, dtype=float)
-    pred = np.asarray(predicted_signal, dtype=float)
-
-    if align_to_ground_truth and predicted_fs != ground_truth_fs:
-        pred = resample_signal(pred, predicted_fs, ground_truth_fs)
-
-    # Trim to common length
-    L = min(len(gt), len(pred))
-    if L == 0:
-        raise ValueError("Empty signals provided")
-    gt_cut = gt[:L]
-    pred_cut = pred[:L]
-
-    metrics = compute_regression_metrics(gt_cut, pred_cut)
-    metrics["ks_pvalue"] = compute_ks_pvalue(gt_cut, pred_cut)
-
-    ba_stats = bland_altman(gt_cut, pred_cut, plot=plot_bland_altman)
-
-    if return_all:
-        metrics.update(ba_stats)
-        return metrics, ba_stats
-    return metrics, None
-
-
-
 def evaluate_prediction_against_ground_truth(
     results: str | Path,
     flip_ground_truth: bool = False,
@@ -1338,7 +1038,10 @@ def evaluate_prediction_against_ground_truth(
     csv_output_path: str | Path | None = None,
     gt_peak_method: str = DEFAULT_GT_PEAK_METHOD,
     output_root = None,
-    pat_time_window_limits: Dict[str, object] = {"limit_pat_window": False, "lower_pat_limit": None, "higher_pat_limit": None}
+    pat_time_window_limits: Dict[str, object] = {"limit_pat_window": False, "lower_pat_limit": None, "higher_pat_limit": None},
+    add_random_signals: bool = False,
+    random_signal_csv_output_path: str | Path | None = None,
+    random_seed: int = 42,
 ) -> Dict[str, object]:
     """Evaluate prediction using a single `.npy`/`.npz` file as input.
 
@@ -1350,6 +1053,7 @@ def evaluate_prediction_against_ground_truth(
     ``gt_peak_method`` selects how R-peaks are found in the ECG ground-truth
     signal: "find_peaks" (scipy) or "staple" (STAPLE consensus of several QRS
     detectors). The predicted-signal peaks are always found with find_peaks.
+    Set ``add_random_signals=True`` to also evaluate a time-shuffled prediction.
     """
     if not isinstance(results, (str, Path)):
         raise ValueError("This function only accepts a path to a saved .npy/.npz file as input.")
@@ -1436,8 +1140,11 @@ def evaluate_prediction_against_ground_truth(
     print(f"[metric_pipeline] Sampling rates - predicted: {predicted_fs_val} Hz, ground-truth: {gt_fs_val} Hz")
 
     # Create output folder early so we can save pre-resample plots
-    if output_root is None:
-        output_root = signal_path.parent / "metric_results"
+    output_root = (
+        Path(output_root)
+        if output_root is not None
+        else signal_path.parent / "metric_results"
+    )
     output_folder = output_root / signal_path.stem
     os.makedirs(output_folder, exist_ok=True)
     print(f"[metric_pipeline] Created output folder: {output_folder}")
@@ -1745,7 +1452,7 @@ def evaluate_prediction_against_ground_truth(
 
     
     # Create output folder named after the input NPZ file inside a `metric_results` root
-    output_root = signal_path.parent / "metric_results"
+    output_root = Path(output_root)
     output_folder = output_root / signal_path.stem
     os.makedirs(output_folder, exist_ok=True)
 
@@ -2185,6 +1892,29 @@ def evaluate_prediction_against_ground_truth(
         hr_agreement_halved["agreement_fraction"] if hr_agreement_halved is not None else None
     )
 
+    if add_random_signals:
+        if __package__:
+            from .utils.random_signal import evaluate_time_shuffled_signal
+        else:  # Running metric_pipeline.py from src/metrics directly.
+            from utils.random_signal import evaluate_time_shuffled_signal
+
+        if random_signal_csv_output_path is None:
+            random_signal_csv_output_path = Path(
+                "saved_results/time_shuffled_baseline.csv"
+            )
+        out["random_signal_metrics"] = evaluate_time_shuffled_signal(
+            results=signal_path,
+            output_csv=random_signal_csv_output_path,
+            random_seed=random_seed,
+            evaluation_function=evaluate_prediction_against_ground_truth,
+            flip_ground_truth=flip_ground_truth,
+            tolerance_ms=tolerance_ms,
+            plot_steps=plot_steps,
+            plot_bland_altman=plot_bland_altman,
+            gt_peak_method=gt_peak_method,
+            pat_time_window_limits=pat_time_window_limits,
+        )
+
     return out
 
 
@@ -2207,6 +1937,9 @@ def batch_evaluate_folder_structure(
     gt_peak_method: str = DEFAULT_GT_PEAK_METHOD,
     pat_time_window_limits: Dict[str, object] = {"limit_pat_window": False, "lower_pat_limit": None, "higher_pat_limit": None},
     rois: tuple[str, ...] | str | None = None,
+    add_random_signals: bool = False,
+    random_signal_csv_output_path: str | Path | None = None,
+    random_seed: int = 42,
 ) -> Dict[str, object]:
     """Evaluate every npz under ``<root>/<approach>/<results_subdir>/**`` for each approach.
 
@@ -2230,6 +1963,10 @@ def batch_evaluate_folder_structure(
     aggregate CSV: "skip" only computes metrics for files not yet in the CSV, while
     "overwrite" recomputes them and replaces their existing row. Set
     ``overwrite_csv=True`` to wipe the whole CSV first (then every file is fresh).
+
+    Set ``add_random_signals=True`` to additionally run the time-shuffled baseline.
+    Its results go to ``random_signal_csv_output_path`` (default:
+    ``saved_results/time_shuffled_baseline.csv``), separate from the main metrics CSV.
 
     The expected layout is::
 
@@ -2327,7 +2064,12 @@ def batch_evaluate_folder_structure(
                 plot_bland_altman=plot_bland_altman,
                 csv_output_path=csv_output_path,
                 gt_peak_method=gt_peak_method,
-                pat_time_window_limits = pat_time_window_limits
+                pat_time_window_limits=pat_time_window_limits,
+                add_random_signals=add_random_signals,
+                random_signal_csv_output_path=random_signal_csv_output_path,
+                random_seed=(
+                    random_seed + zlib.crc32(str(f).encode("utf-8"))
+                ) % (2**32),
 
             )
             results[str(f)] = out
@@ -2385,6 +2127,8 @@ if __name__ == "__main__":
     HARD_CODED_TOLERANCE_MS = DEFAULT_TOLERANCE_MS
     HARD_CODED_PLOT_STEPS = DEFAULT_PLOT_STEPS
     HARD_CODED_PLOT_BA = DEFAULT_PLOT_BLAND_ALTMAN
+    ADD_RANDOM_SIGNALS = False
+    RANDOM_SIGNAL_CSV_OUTPUT_PATH = Path("saved_results/time_shuffled_baseline.csv")
 
     # Optional restriction of the pulse arrival time to a specific time window, pat limits in ms
     PAT_TIME_WINDOW_LIMITS = {"limit_pat_window": True, "lower_pat_limit": 100, "higher_pat_limit": 350}
@@ -2406,6 +2150,8 @@ if __name__ == "__main__":
             gt_peak_method=GT_PEAK_METHOD,
             pat_time_window_limits = PAT_TIME_WINDOW_LIMITS,
             rois=ROIS_TO_RUN,
+            add_random_signals=ADD_RANDOM_SIGNALS,
+            random_signal_csv_output_path=RANDOM_SIGNAL_CSV_OUTPUT_PATH,
         )
     else:
         print(

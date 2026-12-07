@@ -72,7 +72,7 @@ import numpy as np
 import pandas as pd
 
 try:  # normal package import (python -m src.metrics.create_tables_for_paper)
-    from src.metrics.create_tables_helpers import (
+    from src.metrics.create_tables.create_tables_helpers import (
         REPO_ROOT,
         _APPROACH_LABELS,
         _APPROACH_ORDER,
@@ -88,7 +88,7 @@ try:  # normal package import (python -m src.metrics.create_tables_for_paper)
         _variant_has_data,
         _variant_score_row,
     )
-    from src.metrics.summarize_metrics import (
+    from src.metrics.analyze_results.summarize_metrics import (
         COMPOSITE_METRICS,
         IGNORED_APPROACH_ROIS,
         group_scores,
@@ -98,7 +98,7 @@ except ModuleNotFoundError:  # allow running this file directly
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.metrics.create_tables_helpers import (
+    from src.metrics.create_tables.create_tables_helpers import (
         REPO_ROOT,
         _APPROACH_LABELS,
         _APPROACH_ORDER,
@@ -114,7 +114,7 @@ except ModuleNotFoundError:  # allow running this file directly
         _variant_has_data,
         _variant_score_row,
     )
-    from src.metrics.summarize_metrics import (
+    from src.metrics.analyze_results.summarize_metrics import (
         COMPOSITE_METRICS,
         IGNORED_APPROACH_ROIS,
         group_scores,
