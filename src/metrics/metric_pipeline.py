@@ -1,7 +1,7 @@
 """Metric pipeline for comparing predicted signals with ground truth.
 
-The evaluation orchestration lives here; reusable signal metrics, batch filters,
-CSV helpers, and F1-score helpers are grouped under ``metrics/utils``.
+The evaluation orchestration lives here; reusable signal, HR, plotting, batch-filter,
+CSV, and F1-score helpers are grouped under ``metrics/utils``.
 
 Assumptions:
 - Ground truth format follows `load_ground_truth_signal` (ndarray, fs).
@@ -30,7 +30,6 @@ import matplotlib
 # run. Forcing Agg removes the X dependency entirely. Set before importing pyplot.
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
 
 try:
     from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
@@ -48,7 +47,6 @@ except ModuleNotFoundError:  # pragma: no cover - allows running the file direct
         detect_peaks_in_signal,
         mean_hr_from_peak_times,
     )
-from helpers_metric_pipeline import save_single_plot
 from utils.f1_score_functions import compute_distance_based_f1_score, plot_distance_based_peak_matching
 from utils.csv_helpers import _rewrite_csv_with_canonical_header, _select_files_by_existing_entries, append_metrics_summary_row
 from utils.batch_filters import (
@@ -70,14 +68,33 @@ from utils.signal_metrics import (
     resample_signal,
 )
 
+from utils.hr_functions import (
+    HR_AGREEMENT_MAX_BPM_DIFF,
+    PEAK_DISTANCE_GT,
+    PEAK_PROMINENCE_GT,
+    RELAXED_GT_FIND_PEAKS_SETTINGS,
+    _is_finite_scalar,
+    _match_and_score_ihr,
+    _relaxed_find_peaks_settings_for_path,
+    compute_hr_agreement_over_time,
+    detect_ground_truth_peaks,
+    instantaneous_hr_from_peak_times,
+    match_by_nearest_timestamp,
+    match_by_timestamp_tolerance,
+)
+from utils.plotting import (
+    _save_hr_agreement_plot,
+    plot_matched_peak_pairs,
+    plot_pat_over_time,
+    save_single_plot,
+)
+
 # Global defaults (previously set inside __main__); make available to all functions
 PEAK_PROMINENCE_SIGNAL = 0.0#0.5 # absolute floor for the predicted-signal peak prominence
 #   effective prominence = max(PEAK_PROMINENCE_SIGNAL,
 #                              PEAK_PROMINENCE_SIGNAL_STD_FRACTION * std(signal)).
 PEAK_PROMINENCE_SIGNAL_STD_FRACTION = 0.35  # >= 20% of the signal's standard deviation
 PEAK_DISTANCE_SIGNAL = 0.01#int(max(1, gt_fs_val * 0.01))
-PEAK_DISTANCE_GT = 0.5 # 0.5 seems to work well
-PEAK_PROMINENCE_GT = 1.0 # 1.0 seems to work well
 
 # special cases (high frame rate creates more small peaks, so use a higher prominence floor to drop them):
 PROMINENCE_SIGNAL_OVERRIDES: dict[str, dict[str, float]] = {
@@ -88,31 +105,6 @@ PROMINENCE_SIGNAL_OVERRIDES: dict[str, dict[str, float]] = {
     "new_approach/results/vario": {
         "std_fraction": 0.8,   # higher frame rate -> noisier; drop small noise peaks
         "floor": PEAK_PROMINENCE_SIGNAL,
-    },
-}
-
-# A few mwir ECG ground-truth recordings need the default find_peaks settings
-# above relaxed, but they need DIFFERENT relaxations because their ECG lives on
-# very different amplitude scales:
-#   * ``Ina_20_4_3``    -> normal (~21.8) amplitude scale; the default prominence=1.0
-#                          under-detects, so a moderate prominence works best
-#                          (distance=0.25, prominence=0.4 -> ~123 bpm).
-#   * ``Julian_31_03_2`` -> a tiny (~0.002) amplitude scale where any prominence near
-#                          1.0 (or even 0.05) finds NOTHING, so it needs a far smaller,
-#                          scale-matched prominence (distance=0.4, prominence=0.0005
-#                          -> a stable ~60 bpm).
-# Each entry maps a path fragment (matched case-insensitively, slash-agnostically
-# against the npz path, only when method="find_peaks") to its OWN ``distance`` (min
-# seconds between beats) and ``prominence`` find_peaks settings. Use
-# ``prominence=None`` to drop the prominence requirement entirely for a recording.
-RELAXED_GT_FIND_PEAKS_SETTINGS: dict[str, dict[str, float | None]] = {
-    "mwir/Ina_20_4_3_thermal_data_all_frames": {
-        "distance": 0.25,      # allow closer beats (up to ~240 bpm)
-        "prominence": 0.4,     # works on Ina's ~21.8 amplitude scale
-    },
-    "mwir/Julian_31_03_2_Ascii_thermal_data_all_frames": {
-        "distance": 0.4,       # wider spacing suits this recording
-        "prominence": 0.0005,  # matched to Julian's tiny ~0.002 amplitude scale
     },
 }
 
@@ -135,12 +127,6 @@ DROP_EVERY_SECOND_PEAK_RULES: tuple[dict[str, str], ...] = (
     {"path_fragment": "nair_et_al/results/lepton", "roi": "manual_rectangle"},
 )
 
-# Two heart-rate estimates "agree" at a moment when their instantaneous HR differs by
-# no more than this many bpm. The total time (in seconds) of such agreement across the
-# recording is reported as a metric (``hr_agreement_seconds``) and used to shade the
-# HR-agreement plot green (within the threshold) vs grey (outside / HR undefined).
-HR_AGREEMENT_MAX_BPM_DIFF = 5.0
-
 # Default evaluation parameters
 DEFAULT_TOLERANCE_MS = 500.0
 DEFAULT_PATTERN = "*.npz"
@@ -161,25 +147,6 @@ from pathlib import Path
 
 
 
-def _relaxed_find_peaks_settings_for_path(
-    source_path: str | Path | None,
-) -> dict[str, float | None] | None:
-    """Return the per-recording relaxed find_peaks settings for ``source_path``.
-
-    A few mwir ECG ground-truth recordings (keys of
-    ``RELAXED_GT_FIND_PEAKS_SETTINGS``) have an atypical amplitude scale / weak
-    R-peaks, so the default ``PEAK_DISTANCE_GT`` / ``PEAK_PROMINENCE_GT`` under- or
-    over-detect their beats. Each such recording has its OWN ``distance`` /
-    ``prominence``. Returns that settings dict when ``source_path`` matches one of
-    the fragments (case-insensitive, slash-agnostic), else ``None``.
-    """
-    if source_path is None:
-        return None
-    normalized_path = str(source_path).replace("\\", "/").lower()
-    for fragment, settings in RELAXED_GT_FIND_PEAKS_SETTINGS.items():
-        if fragment.lower() in normalized_path:
-            return settings
-    return None
 
 
 def _prominence_signal_settings_for_path(
@@ -228,784 +195,31 @@ def _should_drop_every_second_signal_peak(source_path: str | Path | None) -> boo
     return False
 
 
-def detect_ground_truth_peaks(
-    gt_segment: np.ndarray,
-    fs: float,
-    method: str = DEFAULT_GT_PEAK_METHOD,
-    source_path: str | Path | None = None,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Detect R-peaks in the ECG ground-truth segment using the chosen method.
-
-    ``method`` selects the algorithm:
-      * "find_peaks" -> ``scipy.signal.find_peaks`` via ``detect_peaks_in_signal``
-        (uses the module-level ``PEAK_DISTANCE_GT`` / ``PEAK_PROMINENCE_GT``).
-      * "staple"     -> the STAPLE consensus of several QRS detectors
-        (``src/metrics/staple_r_peaks.py``); more robust on noisy/pathological ECG.
-
-    ``source_path`` is the path of the npz/recording being evaluated. When
-    ``method="find_peaks"`` and it matches one of ``RELAXED_GT_FIND_PEAKS_SETTINGS``,
-    that recording's OWN relaxed ``distance`` / ``prominence`` are used instead (a
-    few mwir recordings whose ECG the defaults under-/over-detect, each on its own
-    amplitude scale).
-
-    Both branches return ``(peaks, peak_times)`` with peak sample indices into
-    ``gt_segment`` and times in seconds relative to the segment start (identical
-    convention), so the result is interchangeable at the call site.
-    """
-    normalized = str(method).strip().lower()
-    if normalized == "staple":
-        try:
-            from src.metrics.utils.staple_r_peaks import detect_r_peaks_staple
-        except ModuleNotFoundError:  # pragma: no cover - allows running file directly
-            from src.metrics.utils.staple_r_peaks import detect_r_peaks_staple  # type: ignore
-        return detect_r_peaks_staple(gt_segment, fs, min_distance_s=PEAK_DISTANCE_GT)
-    if normalized in ("find_peaks", "findpeaks", "scipy", ""):
-        min_distance_s = PEAK_DISTANCE_GT
-        prominence = PEAK_PROMINENCE_GT
-        relaxed_settings = _relaxed_find_peaks_settings_for_path(source_path)
-        if relaxed_settings is not None:
-            min_distance_s = relaxed_settings["distance"]
-            prominence = relaxed_settings["prominence"]
-            print(
-                f"[metric_pipeline] Relaxed find_peaks GT settings "
-                f"(min_distance_s={min_distance_s}, prominence={prominence}) for: {source_path}"
-            )
-        return detect_peaks_in_signal(
-            gt_segment, fs, min_distance_s=min_distance_s, prominence=prominence
-        )
-    raise ValueError(
-        f"gt_peak_method must be 'find_peaks' or 'staple', got {method!r}."
-    )
 
 
-def plot_pat_over_time(
-    pat_values,
-    title,
-    plot_path,
-    pat_times,
-    gt_ihr,
-    gt_ihr_times
-):
-    """
-    Plot PAT and ground-truth instantaneous heart rate (IHR) over time.
-
-    Parameters
-    ----------
-    pat_values : array-like
-        PAT values in milliseconds.
-    title : str
-        Plot title.
-    plot_path : str
-        Path where the figure will be saved.
-    pat_times : array-like
-        Timestamps corresponding to PAT values (seconds).
-    gt_ihr : array-like
-        Ground-truth instantaneous heart rate values (BPM).
-    gt_ihr_times : array-like
-        Timestamps corresponding to GT IHR values (seconds).
-    """
-
-    # Convert inputs to numpy arrays
-    pat_values = np.asarray(pat_values)
-    pat_times = np.asarray(pat_times)
-    gt_ihr = np.asarray(gt_ihr)
-    gt_ihr_times = np.asarray(gt_ihr_times)
-
-    # Create figure and primary axis
-    fig, ax1 = plt.subplots(figsize=(14, 6))
-
-    # Plot PAT on the left y-axis
-    ax1.plot(
-        pat_times,
-        pat_values,
-            color="tab:red",
-            marker = 'o',
-        linestyle="-",
-        label="PAT",
-        
-    )
-
-    ax1.set_xlabel("Time (s)")
-    ax1.set_ylabel("PAT (ms)")
-    ax1.grid(True, alpha=0.3)
-
-    # Create secondary y-axis for instantaneous HR
-    ax2 = ax1.twinx()
-
-    ax2.plot(
-        gt_ihr_times,
-        gt_ihr,
-    color="tab:blue",
-                marker = 'o',
-        linestyle="-",
-        label="Ground Truth IHR",
-    )
-
-    ax2.set_ylabel("Ground Truth IHR (BPM)")
-
-    # Add title
-    ax1.set_title("PAT length over time, compared to ECG heart rate for: " + str(title))
-
-    # Combine legends from both axes
-    lines1, labels1 = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-
-    ax1.legend(
-        lines1 + lines2,
-        labels1 + labels2,
-        loc="best"
-    )
-
-    # Improve layout
-    fig.tight_layout()
-
-    # Save figure
-    if plot_path is not None:
-        fig.savefig(plot_path, dpi=300, bbox_inches="tight")
-
-    plt.show()
-
-    return fig, ax1, ax2
     
-def instantaneous_hr_from_peak_times(peak_times: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """Compute instantaneous HR (bpm) and timestamps from peak times.
 
-    For consecutive peaks p[i], p[i+1], IBI = p[i+1] - p[i],
-    HR = 60 / IBI and timestamp is midpoint (p[i] + p[i+1]) / 2.
-    """
-    peak_times = np.asarray(peak_times, dtype=float)
-    if peak_times.size < 2:
-        return np.array([], dtype=float), np.array([], dtype=float)
 
-    ibi = np.diff(peak_times)
-    valid = ibi > 0
-    if valid.sum() == 0:
-        return np.array([], dtype=float), np.array([], dtype=float)
 
-    hr_inst = 60.0 / ibi[valid]
-    hr_times = (peak_times[:-1][valid] + peak_times[1:][valid]) / 2.0
-    return hr_inst.astype(float), hr_times.astype(float)
 
 
-def compute_hr_agreement_over_time(
-    gt_ihr_times: np.ndarray,
-    gt_ihr: np.ndarray,
-    pred_ihr_times: np.ndarray,
-    pred_ihr: np.ndarray,
-    time_grid: np.ndarray,
-    max_bpm_diff: float = HR_AGREEMENT_MAX_BPM_DIFF,
-) -> Dict[str, object]:
-    """Find where predicted & ground-truth instantaneous HR agree within ``max_bpm_diff``.
 
-    Both instantaneous-HR series are linearly interpolated onto ``time_grid`` (the dense
-    signal time axis). Only grid samples that lie inside BOTH series' time spans are
-    "comparable" -- outside those spans the instantaneous HR is undefined. A grid sample
-    is "in agreement" when it is comparable AND the absolute HR difference there is
-    ``<= max_bpm_diff`` bpm. The total agreement duration is simply the number of
-    in-agreement grid samples times the grid spacing, i.e. how many seconds of the
-    signal track the ground-truth HR to within ``max_bpm_diff`` bpm.
 
-    Returns a dict with:
-      - ``abs_diff``: |pred - gt| on the grid (NaN where not comparable),
-      - ``comparable_mask`` / ``agreement_mask``: bool arrays over ``time_grid``,
-      - ``agreement_seconds`` / ``comparable_seconds``: durations in seconds,
-      - ``agreement_fraction``: agreement_seconds / comparable_seconds (NaN if none),
-      - ``max_bpm_diff``: the threshold used.
-    """
-    time_grid = np.asarray(time_grid, dtype=float)
-    gt_ihr_times = np.asarray(gt_ihr_times, dtype=float)
-    gt_ihr = np.asarray(gt_ihr, dtype=float)
-    pred_ihr_times = np.asarray(pred_ihr_times, dtype=float)
-    pred_ihr = np.asarray(pred_ihr, dtype=float)
 
-    n = int(time_grid.size)
-    abs_diff = np.full(n, np.nan, dtype=float)
-    comparable_mask = np.zeros(n, dtype=bool)
-    agreement_mask = np.zeros(n, dtype=bool)
 
-    dt = float(np.median(np.diff(time_grid))) if time_grid.size >= 2 else 0.0
 
-    if gt_ihr_times.size >= 2 and pred_ihr_times.size >= 2 and dt > 0:
-        # Overlap of the two series' time spans = where both HRs are defined.
-        lo = max(float(gt_ihr_times.min()), float(pred_ihr_times.min()))
-        hi = min(float(gt_ihr_times.max()), float(pred_ihr_times.max()))
-        if hi > lo:
-            comparable_mask = (time_grid >= lo) & (time_grid <= hi)
-            if np.any(comparable_mask):
-                gt_on_grid = np.interp(time_grid, gt_ihr_times, gt_ihr)
-                pred_on_grid = np.interp(time_grid, pred_ihr_times, pred_ihr)
-                diff = np.abs(pred_on_grid - gt_on_grid)
-                abs_diff = np.where(comparable_mask, diff, np.nan)
-                agreement_mask = comparable_mask & (abs_diff <= float(max_bpm_diff))
 
-    agreement_seconds = float(np.count_nonzero(agreement_mask) * dt)
-    comparable_seconds = float(np.count_nonzero(comparable_mask) * dt)
-    agreement_fraction = (
-        agreement_seconds / comparable_seconds if comparable_seconds > 0 else float("nan")
-    )
-    return {
-        "abs_diff": abs_diff,
-        "comparable_mask": comparable_mask,
-        "agreement_mask": agreement_mask,
-        "agreement_seconds": agreement_seconds,
-        "comparable_seconds": comparable_seconds,
-        "agreement_fraction": agreement_fraction,
-        "max_bpm_diff": float(max_bpm_diff),
-    }
 
 
-def _mask_to_spans(
-    time_grid: np.ndarray, mask: np.ndarray
-) -> list[tuple[float, float]]:
-    """Convert a boolean ``mask`` over ``time_grid`` into ``(start, end)`` time spans.
 
-    Each maximal run of ``True`` samples becomes one ``(start_time, end_time)`` pair; the
-    end is extended by one grid step so adjacent shaded spans tile the axis without gaps.
-    """
-    time_grid = np.asarray(time_grid, dtype=float)
-    mask = np.asarray(mask, dtype=bool)
-    if time_grid.size == 0 or mask.size == 0 or not mask.any():
-        return []
-    dt = float(np.median(np.diff(time_grid))) if time_grid.size >= 2 else 0.0
-    spans: list[tuple[float, float]] = []
-    in_run = False
-    start_idx = 0
-    for i, flag in enumerate(mask):
-        if flag and not in_run:
-            in_run = True
-            start_idx = i
-        elif not flag and in_run:
-            in_run = False
-            spans.append((float(time_grid[start_idx]), float(time_grid[i - 1] + dt)))
-    if in_run:
-        spans.append((float(time_grid[start_idx]), float(time_grid[-1] + dt)))
-    return spans
 
 
-def _shade_agreement_background(
-    ax: plt.Axes,
-    time_grid: np.ndarray,
-    agreement_mask: np.ndarray,
-    *,
-    agreement_color: str = "#b6e8b6",
-    background_color: str = "#e0e0e0",
-) -> None:
-    """Shade ``ax`` grey everywhere and light green where ``agreement_mask`` is True.
 
-    ``time_grid`` and ``agreement_mask`` must be aligned. The green spans are drawn
-    behind the data (``zorder=0``). Used by the HR-agreement plot so the signal, ECG
-    and HR subplots share one green (<= threshold) / grey (else) backdrop.
-    """
-    ax.set_facecolor(background_color)
-    for start, end in _mask_to_spans(time_grid, agreement_mask):
-        ax.axvspan(start, end, facecolor=agreement_color, edgecolor="none", zorder=0)
 
 
-def _save_hr_agreement_plot(
-    output_path: str | Path,
-    *,
-    time_grid: np.ndarray,
-    hr_agreement: Dict[str, object],
-    pred_signal: np.ndarray,
-    pred_peaks: np.ndarray,
-    pred_peak_times: np.ndarray,
-    pred_ihr_times: np.ndarray,
-    pred_ihr: np.ndarray,
-    gt_segment: np.ndarray,
-    gt_peaks: np.ndarray,
-    gt_peak_times: np.ndarray,
-    gt_ihr_times: np.ndarray,
-    gt_ihr: np.ndarray,
-    max_bpm_diff: float = HR_AGREEMENT_MAX_BPM_DIFF,
-    pred_color: str = "C1",
-    pred_signal_label: str = "Predicted signal",
-    pred_peaks_label: str = "Predicted peaks",
-    pred_ihr_label: str = "Predicted HR",
-    panel1_title: str = "Predicted signal",
-    suptitle_note: str = "",
-) -> str:
-    """Save the 3-panel HR-agreement figure (predicted signal, GT ECG, compared IHR).
 
-    The three panels share one time axis and a light-green (|Pred - GT| instantaneous
-    HR <= ``max_bpm_diff`` bpm) / grey (else / HR undefined) background driven by
-    ``hr_agreement['agreement_mask']`` (see compute_hr_agreement_over_time /
-    _shade_agreement_background). ``suptitle_note`` is appended to the figure title and
-    the predicted curves use ``pred_color`` / the given labels, so the same routine
-    renders both the primary and the every-2nd-peak-dropped ("halved") variants.
-    """
-    time_grid = np.asarray(time_grid, dtype=float)
-    pred_signal = np.asarray(pred_signal, dtype=float)
-    gt_segment = np.asarray(gt_segment, dtype=float)
-    pred_peaks = np.asarray(pred_peaks, dtype=int)
-    gt_peaks = np.asarray(gt_peaks, dtype=int)
-    agreement_mask = np.asarray(hr_agreement["agreement_mask"], dtype=bool)
-    thr = float(max_bpm_diff)
-    agreement_seconds = float(hr_agreement["agreement_seconds"])
-    comparable_seconds = float(hr_agreement["comparable_seconds"])
 
-    fig, axes = plt.subplots(3, 1, figsize=(14, 13), sharex=True)
-    #fig.suptitle(
-    #    f"HR agreement within +/-{thr:.0f} bpm{suptitle_note} "
-    #    f"(green = agreement; total {agreement_seconds:.1f} s "
-    #    f"of {comparable_seconds:.1f} comparable s)",
-    #    fontsize=15,
-    #)
 
-    # Background-highlight legend patches – defined once, reused in all three panels.
-    bg_handles = [
-        Patch(facecolor="#b6e8b6", edgecolor="none", label=f"<= {thr:.0f} bpm difference between Pred & GT"),
-        Patch(facecolor="#e0e0e0", edgecolor="none", label=f"> {thr:.0f} bpm difference between Pred & GT"),
-    ]
-    _spacer = Patch(facecolor="none", edgecolor="none", label="")
-
-    def _add_bg_legend(ax: "plt.Axes") -> None:
-        """Append bg_handles to ax's legend, always on the second line (ncol=2).
-
-        Line handles fill row 1; if there is an odd number the row is padded with an
-        invisible spacer so the two coloring patches always start together on row 2.
-        """
-        lh, ll = ax.get_legend_handles_labels()
-        if len(lh) % 2 == 1:
-            lh = lh + [_spacer]
-            ll = ll + [""]
-        ax.legend(
-            lh + bg_handles,
-            ll + [h.get_label() for h in bg_handles],
-            loc="upper right",
-            ncol=2,
-        )
-
-    # 1) Predicted signal with detected peaks
-    _shade_agreement_background(axes[0], time_grid, agreement_mask)
-    axes[0].grid(True, which='major', color='0.85', linewidth=0.8)
-    axes[0].plot(time_grid, pred_signal, color=pred_color, alpha=0.85, label=pred_signal_label)
-    if pred_peaks.size > 0:
-        axes[0].scatter(pred_peak_times, pred_signal[pred_peaks], s=22, color=pred_color, edgecolors="black", linewidths=0.4)#, label=pred_peaks_label)
-    axes[0].set_ylabel("Amplitude (arbitrary units)")
-    _add_bg_legend(axes[0])
-
-    # 2) Ground-truth ECG with detected peaks
-    _shade_agreement_background(axes[1], time_grid, agreement_mask)
-    axes[1].grid(True, which='major', color='0.85', linewidth=0.8)
-    axes[1].plot(time_grid, gt_segment, color="C0", alpha=0.85, label="Ground truth (ECG)")
-    if gt_peaks.size > 0:
-        axes[1].scatter(gt_peak_times, gt_segment[gt_peaks], s=22, color="C0", edgecolors="black", linewidths=0.4)#, label="GT peaks")
-    axes[1].set_ylabel("Amplitude (arbitrary units)")
-    _add_bg_legend(axes[1])
-
-    # 3) Compared instantaneous heart rates
-    _shade_agreement_background(axes[2], time_grid, agreement_mask)
-    axes[2].grid(True, which='major', color='0.85', linewidth=0.8)
-    axes[2].plot(gt_ihr_times, gt_ihr, color="C0", alpha=0.8, marker="o", label="Ground truth instanteous HR")
-    axes[2].plot(pred_ihr_times, pred_ihr, color=pred_color, alpha=0.8, marker="o", label=pred_ihr_label)
-    #axes[2].set_title(f"Instantaneous HR (green where |Pred - GT| <= {thr:.0f} bpm)")
-    axes[2].set_xlabel("Time (s)")
-    axes[2].set_ylabel("HR (bpm)")
-    _add_bg_legend(axes[2])
-    axes[2].grid(alpha=0.2)
-
-    plt.tight_layout()
-    output_path = Path(output_path)
-    print(f"[metric_pipeline] Saving HR-agreement plot to: {output_path}")
-    plt.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-
-    # ------------------------------------------------------------------
-    # Individual panel saves – each is a standalone figure that includes
-    # the same background shading and bg_handles legend entries.
-    # ------------------------------------------------------------------
-    def _draw_signal(ax_i: "plt.Axes") -> None:
-        ax_i.plot(time_grid, pred_signal, color=pred_color, alpha=0.85, label=pred_signal_label)
-        if pred_peaks.size > 0:
-            ax_i.scatter(pred_peak_times, pred_signal[pred_peaks], s=22, color=pred_color,
-                         edgecolors="black", linewidths=0.4)
-
-    def _draw_gt(ax_i: "plt.Axes") -> None:
-        ax_i.plot(time_grid, gt_segment, color="C0", alpha=0.85, label="Ground truth (ECG)")
-        if gt_peaks.size > 0:
-            ax_i.scatter(gt_peak_times, gt_segment[gt_peaks], s=22, color="C0",
-                         edgecolors="black", linewidths=0.4)
-
-    def _draw_ihr(ax_i: "plt.Axes") -> None:
-        ax_i.plot(gt_ihr_times, gt_ihr, color="C0", alpha=0.8, marker="o", label="Ground truth HR")
-        ax_i.plot(pred_ihr_times, pred_ihr, color=pred_color, alpha=0.8, marker="o", label=pred_ihr_label)
-        ax_i.set_xlabel("Time (s)")
-        ax_i.grid(alpha=0.2)
-
-    for suffix, draw_fn, ylabel in [
-        ("signal", _draw_signal, "Amplitude (arbitrary units)"),
-        ("gt",     _draw_gt,     "Amplitude (arbitrary units)"),
-        ("ihr",    _draw_ihr,    "HR (bpm)"),
-    ]:
-        fig_i, ax_i = plt.subplots(1, 1, figsize=(14, 5))
-        _shade_agreement_background(ax_i, time_grid, agreement_mask)
-        ax_i.grid(True, which="major", color="0.85", linewidth=0.8)
-        draw_fn(ax_i)
-        ax_i.set_ylabel(ylabel)
-        _add_bg_legend(ax_i)
-        ind_path = output_path.parent / f"{output_path.stem}_{suffix}{output_path.suffix}"
-        plt.tight_layout()
-        print(f"[metric_pipeline] Saving individual panel to: {ind_path}")
-        plt.savefig(ind_path, dpi=150, bbox_inches="tight")
-        plt.close(fig_i)
-
-    return str(output_path)
-
-
-def _is_finite_scalar(value) -> bool:
-    """Safely test whether a (possibly non-numeric) value is finite.
-
-    Returns False for values that cannot be converted to float.
-    """
-    try:
-        v = float(value)
-    except Exception:
-        return False
-    return np.isfinite(v)
-
-
-def match_by_timestamp_tolerance(
-    gt_values: np.ndarray,
-    gt_times: np.ndarray,
-    pred_values: np.ndarray,
-    pred_times: np.ndarray,
-    tolerance_ms: float,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Match predicted values to ground-truth values by nearest timestamp within tolerance.
-
-    Returns:
-    - matched_gt_values
-    - matched_pred_values
-    - matched_gt_times
-    - matched_pred_times
-    """
-    gt_values = np.asarray(gt_values, dtype=float)
-    gt_times = np.asarray(gt_times, dtype=float)
-    pred_values = np.asarray(pred_values, dtype=float)
-    pred_times = np.asarray(pred_times, dtype=float)
-
-    if gt_values.size == 0 or pred_values.size == 0:
-        return (
-            np.array([], dtype=float),
-            np.array([], dtype=float),
-            np.array([], dtype=float),
-            np.array([], dtype=float),
-        )
-
-    tol_s = float(tolerance_ms) / 1000.0
-    pred_used = np.zeros(pred_times.shape[0], dtype=bool)
-
-    matched_gt_vals = []
-    matched_pred_vals = []
-    matched_gt_t = []
-    matched_pred_t = []
-
-    # iterate through GT timestamps and find nearest unmatched prediction within tolerance
-    for i in range(gt_times.shape[0]):
-        dt = np.abs(pred_times - gt_times[i])
-        dt[pred_used] = np.inf
-        j = int(np.argmin(dt))
-        try:
-            dtj = float(dt[j])
-        except Exception:
-            # non-numeric timestamp encountered; skip
-            continue
-        if np.isfinite(dtj) and dtj <= tol_s:
-            matched_gt_vals.append(gt_values[i])
-            matched_pred_vals.append(pred_values[j])
-            matched_gt_t.append(gt_times[i])
-            matched_pred_t.append(pred_times[j])
-            pred_used[j] = True
-
-    return (
-        np.asarray(matched_gt_vals, dtype=float),
-        np.asarray(matched_pred_vals, dtype=float),
-        np.asarray(matched_gt_t, dtype=float),
-        np.asarray(matched_pred_t, dtype=float),
-    )
-
-
-def match_by_nearest_timestamp(
-    gt_values: np.ndarray,
-    gt_times: np.ndarray,
-    pred_values: np.ndarray,
-    pred_times: np.ndarray,
-) -> Dict[str, np.ndarray]:
-    """Match each ground-truth value to the closest prediction and vice versa.
-
-    This keeps all ground-truth points by matching each one to its nearest prediction,
-    and also keeps all predicted points by matching each one to its nearest ground-truth
-    value. The returned dictionary contains both directions so neither side is lost.
-    """
-    gt_values = np.asarray(gt_values, dtype=float)
-    gt_times = np.asarray(gt_times, dtype=float)
-    pred_values = np.asarray(pred_values, dtype=float)
-    pred_times = np.asarray(pred_times, dtype=float)
-
-    if gt_values.size == 0 or pred_values.size == 0:
-        empty = np.array([], dtype=float)
-        return {
-            "gt_to_pred_gt_values": empty,
-            "gt_to_pred_pred_values": empty,
-            "gt_to_pred_gt_times": empty,
-            "gt_to_pred_pred_times": empty,
-            "pred_to_gt_pred_values": empty,
-            "pred_to_gt_gt_values": empty,
-            "pred_to_gt_pred_times": empty,
-            "pred_to_gt_gt_times": empty,
-        }
-
-    gt_to_pred_gt_vals = []
-    gt_to_pred_pred_vals = []
-    gt_to_pred_gt_t = []
-    gt_to_pred_pred_t = []
-
-    for i in range(gt_times.shape[0]):
-        dt = np.abs(pred_times - gt_times[i])
-        j = int(np.argmin(dt))
-        gt_to_pred_gt_vals.append(gt_values[i])
-        gt_to_pred_pred_vals.append(pred_values[j])
-        gt_to_pred_gt_t.append(gt_times[i])
-        gt_to_pred_pred_t.append(pred_times[j])
-
-    pred_to_gt_pred_vals = []
-    pred_to_gt_gt_vals = []
-    pred_to_gt_pred_t = []
-    pred_to_gt_gt_t = []
-
-    for i in range(pred_times.shape[0]):
-        dt = np.abs(gt_times - pred_times[i])
-        j = int(np.argmin(dt))
-        pred_to_gt_pred_vals.append(pred_values[i])
-        pred_to_gt_gt_vals.append(gt_values[j])
-        pred_to_gt_pred_t.append(pred_times[i])
-        pred_to_gt_gt_t.append(gt_times[j])
-
-    return {
-        "gt_to_pred_gt_values": np.asarray(gt_to_pred_gt_vals, dtype=float),
-        "gt_to_pred_pred_values": np.asarray(gt_to_pred_pred_vals, dtype=float),
-        "gt_to_pred_gt_times": np.asarray(gt_to_pred_gt_t, dtype=float),
-        "gt_to_pred_pred_times": np.asarray(gt_to_pred_pred_t, dtype=float),
-        "pred_to_gt_pred_values": np.asarray(pred_to_gt_pred_vals, dtype=float),
-        "pred_to_gt_gt_values": np.asarray(pred_to_gt_gt_vals, dtype=float),
-        "pred_to_gt_pred_times": np.asarray(pred_to_gt_pred_t, dtype=float),
-        "pred_to_gt_gt_times": np.asarray(pred_to_gt_gt_t, dtype=float),
-    }
-
-
-def _ihr_time_and_peak_pairs_from_peak_times(
-    peak_times: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Map instantaneous-HR timestamps back to the two peaks forming each interval.
-
-    Returns:
-        ihr_times: shape (n_intervals,)
-        left_peak_indices: indices into peak_times
-        right_peak_indices: indices into peak_times
-    """
-    peak_times = np.asarray(peak_times, dtype=float)
-    if peak_times.size < 2:
-        return (
-            np.array([], dtype=float),
-            np.array([], dtype=int),
-            np.array([], dtype=int),
-        )
-
-    ibi = np.diff(peak_times)
-    valid = ibi > 0
-    if valid.sum() == 0:
-        return (
-            np.array([], dtype=float),
-            np.array([], dtype=int),
-            np.array([], dtype=int),
-        )
-
-    ihr_times = (peak_times[:-1][valid] + peak_times[1:][valid]) / 2.0
-    left = np.nonzero(valid)[0].astype(int)
-    right = (left + 1).astype(int)
-    return ihr_times.astype(float), left, right
-
-
-def _nearest_index(sorted_values: np.ndarray, query_value: float) -> int:
-    """Return index of nearest value in a sorted 1D array."""
-    if sorted_values.size == 0:
-        raise ValueError("sorted_values must be non-empty")
-    pos = int(np.searchsorted(sorted_values, query_value))
-    if pos <= 0:
-        return 0
-    if pos >= sorted_values.size:
-        return int(sorted_values.size - 1)
-    left = pos - 1
-    right = pos
-    if abs(sorted_values[right] - query_value) <= abs(sorted_values[left] - query_value):
-        return right
-    return left
-
-
-def plot_matched_peak_pairs(
-    *,
-    gt_time: np.ndarray,
-    gt_signal: np.ndarray,
-    gt_peaks: np.ndarray,
-    gt_peak_times: np.ndarray,
-    pred_time: np.ndarray,
-    pred_signal: np.ndarray,
-    pred_peaks: np.ndarray,
-    pred_peak_times: np.ndarray,
-    gt_ihr_times: np.ndarray,
-    pred_ihr_times: np.ndarray,
-    matched_gt_ihr_times: np.ndarray,
-    matched_pred_ihr_times: np.ndarray,
-    title: str,
-) -> None:
-    """Visualize which *detected peaks* contribute to matched peak-to-peak (IHR) pairs.
-
-    The peak-to-peak metrics are computed on instantaneous-HR points (midpoints between
-    consecutive peaks). This plot highlights the peaks that form those matched intervals.
-    """
-    gt_time = np.asarray(gt_time, dtype=float)
-    gt_signal = np.asarray(gt_signal, dtype=float)
-    pred_time = np.asarray(pred_time, dtype=float)
-    pred_signal = np.asarray(pred_signal, dtype=float)
-    gt_peaks = np.asarray(gt_peaks, dtype=int)
-    pred_peaks = np.asarray(pred_peaks, dtype=int)
-
-    if gt_peaks.size == 0 or pred_peaks.size == 0:
-        fig, ax = plt.subplots(figsize=(12, 5))
-        ax.plot(gt_time, gt_signal, alpha=0.8, label="Ground truth")
-        ax.plot(pred_time, pred_signal, alpha=0.8, label="Predicted (resampled)")
-        ax.set_title(title + " (no peaks detected)")
-        ax.set_xlabel("Time (s)")
-        ax.set_ylabel("Amplitude")
-        ax.legend()
-        plt.tight_layout()
-        plt.show()
-        return
-
-    gt_interval_times, gt_left, gt_right = _ihr_time_and_peak_pairs_from_peak_times(gt_peak_times)
-    pred_interval_times, pred_left, pred_right = _ihr_time_and_peak_pairs_from_peak_times(pred_peak_times)
-
-    gt_matched_peak_mask = np.zeros(gt_peak_times.shape[0], dtype=bool)
-    pred_matched_peak_mask = np.zeros(pred_peak_times.shape[0], dtype=bool)
-
-    if gt_interval_times.size > 0 and pred_interval_times.size > 0:
-        for t_gt, t_pred in zip(np.asarray(matched_gt_ihr_times, dtype=float), np.asarray(matched_pred_ihr_times, dtype=float)):
-            i_gt = _nearest_index(gt_interval_times, float(t_gt))
-            i_pred = _nearest_index(pred_interval_times, float(t_pred))
-
-            gt_matched_peak_mask[gt_left[i_gt]] = True
-            gt_matched_peak_mask[gt_right[i_gt]] = True
-            pred_matched_peak_mask[pred_left[i_pred]] = True
-            pred_matched_peak_mask[pred_right[i_pred]] = True
-
-    fig, ax = plt.subplots(figsize=(12, 5))
-    gt_line = ax.plot(gt_time, gt_signal, alpha=0.75, label="Ground truth")[0]
-    pred_line = ax.plot(pred_time, pred_signal, alpha=0.75, label="Predicted (resampled)")[0]
-
-    # all peaks
-    ax.scatter(gt_peak_times, gt_signal[gt_peaks], s=20, color=gt_line.get_color(), alpha=0.55, label="GT peaks")
-    ax.scatter(pred_peak_times, pred_signal[pred_peaks], s=20, color=pred_line.get_color(), alpha=0.55, label="Pred peaks")
-
-    # matched peaks (peaks that form matched intervals)
-    if gt_matched_peak_mask.any():
-        ax.scatter(
-            gt_peak_times[gt_matched_peak_mask],
-            gt_signal[gt_peaks[gt_matched_peak_mask]],
-            s=55,
-            facecolors="none",
-            edgecolors=gt_line.get_color(),
-            linewidths=1.5,
-            label="GT peaks used in matched pairs",
-        )
-    if pred_matched_peak_mask.any():
-        ax.scatter(
-            pred_peak_times[pred_matched_peak_mask],
-            pred_signal[pred_peaks[pred_matched_peak_mask]],
-            s=55,
-            facecolors="none",
-            edgecolors=pred_line.get_color(),
-            linewidths=1.5,
-            label="Pred peaks used in matched pairs",
-        )
-
-    ax.set_title(title)
-    ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Amplitude")
-    ax.legend(loc="best")
-    ax.grid(alpha=0.2)
-    plt.tight_layout()
-    plt.show()
-
-
-def _match_and_score_ihr(
-    gt_ihr: np.ndarray,
-    gt_ihr_times: np.ndarray,
-    pred_ihr: np.ndarray,
-    pred_ihr_times: np.ndarray,
-    tolerance_ms: float,
-) -> Dict[str, object]:
-    """Match predicted vs ground-truth instantaneous HR and score both strategies.
-
-    Runs the same two matchings used by the main evaluation and scores each with
-    regression + KS + Bland-Altman metrics:
-      * tolerance / "disregard": nearest match within ``tolerance_ms`` (unmatched points
-        dropped);
-      * "closest": every GT point matched to its nearest prediction and vice versa
-        (nothing dropped).
-    Returns a dict with the matched arrays, the combined closest arrays, the raw
-    closest-match mapping and the metric/Bland-Altman dicts, so callers can both report
-    and plot the result. Used for the drop-every-second-peak ("halved") variant.
-    """
-    matched_gt_ihr, matched_pred_ihr, matched_gt_times, matched_pred_times = (
-        match_by_timestamp_tolerance(
-            gt_values=gt_ihr,
-            gt_times=gt_ihr_times,
-            pred_values=pred_ihr,
-            pred_times=pred_ihr_times,
-            tolerance_ms=tolerance_ms,
-        )
-    )
-    disregard_metrics, ba_disregard = compute_metrics_with_optional_bland_altman(
-        matched_gt_ihr, matched_pred_ihr, plot_bland_altman=False
-    )
-    disregard_metrics["num_matched"] = int(matched_gt_ihr.size)
-
-    closest_matches = match_by_nearest_timestamp(
-        gt_values=gt_ihr,
-        gt_times=gt_ihr_times,
-        pred_values=pred_ihr,
-        pred_times=pred_ihr_times,
-    )
-    closest_gt_ihr = np.concatenate(
-        [closest_matches["gt_to_pred_gt_values"], closest_matches["pred_to_gt_gt_values"]]
-    )
-    closest_pred_ihr = np.concatenate(
-        [closest_matches["gt_to_pred_pred_values"], closest_matches["pred_to_gt_pred_values"]]
-    )
-    closest_gt_times = np.concatenate(
-        [closest_matches["gt_to_pred_gt_times"], closest_matches["pred_to_gt_gt_times"]]
-    )
-    closest_pred_times = np.concatenate(
-        [closest_matches["gt_to_pred_pred_times"], closest_matches["pred_to_gt_pred_times"]]
-    )
-    closest_metrics, ba_closest = compute_metrics_with_optional_bland_altman(
-        closest_gt_ihr, closest_pred_ihr, plot_bland_altman=False
-    )
-    return {
-        "matched_gt_ihr": matched_gt_ihr,
-        "matched_pred_ihr": matched_pred_ihr,
-        "matched_gt_times": matched_gt_times,
-        "matched_pred_times": matched_pred_times,
-        "disregard_metrics": disregard_metrics,
-        "ba_disregard": ba_disregard,
-        "closest_matches": closest_matches,
-        "closest_gt_ihr": closest_gt_ihr,
-        "closest_pred_ihr": closest_pred_ihr,
-        "closest_gt_times": closest_gt_times,
-        "closest_pred_times": closest_pred_times,
-        "closest_metrics": closest_metrics,
-        "ba_closest": ba_closest,
-    }
 
 
 def _to_json_string(value: object) -> str:
