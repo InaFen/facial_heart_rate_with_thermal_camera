@@ -1,3 +1,13 @@
+"""Functionality:
+
+Loads a saved ground-truth NPY/NPZ signal, reports its contents, and saves a waveform
+plot. NPZ sampling metadata is used to label the horizontal axis in seconds.
+
+Usage:
+    Set the input file path in ``main()``, then run this script. Replace the stand-in
+    path with the NPY/NPZ file created during ground-truth preprocessing.
+"""
+
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
@@ -96,10 +106,10 @@ def save_signal_plot(np_path: str | Path, output_path: str | Path | None = None)
 	return output_path
 
 
-if __name__ == "__main__":
-	# Update this path to the .npz/.npy created by offset_detection_ground_truth.py
-	INPUT_NP_PATH = Path(
-		"data/ground_truth/opensignals/extracted_npy_files/20042026/Ina/Ina_3/opensignals_0007800F80FA_2026-04-20_15-14-22.npz"
-	)
+def main() -> None:
+	input_np_path = Path("path/to/ground_truth_signal.npz")
+	save_signal_plot(input_np_path)
 
-	save_signal_plot(INPUT_NP_PATH)
+
+if __name__ == "__main__":
+	main()

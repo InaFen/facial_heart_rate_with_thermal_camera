@@ -1,3 +1,14 @@
+"""Functionality:
+
+Reads an OpenSignals ECG recording, plots the ECG and button channel, converts the
+signal from microvolts to millivolts, and saves it with sampling metadata in an NPZ.
+Expects that a OpenSignals button is used and pressed at the start of the thermal video recording to mark the beginning of the signal.
+
+Usage:
+    Set the input recording and output directory in ``main()``, then run this script.
+    Replace the stand-in paths with the paths for your recording and output folder.
+"""
+
 import numpy as np
 import numpy.typing as npt
 import matplotlib.pyplot as plt
@@ -248,12 +259,14 @@ def offset_and_saving_pipeline(signal_path: str, npz_path: str, npz_filename: st
     save_signal_to_npz(target_path=npz_path, filename=npz_filename, signal=record_data, sampling_rate=fs, units="mV")
 
 
-if __name__ == "__main__":
-    signal_path = "data/ground_truth/opensignals/original_signal/31032026/Julian_31_03_2/opensignals_0007800F7623_2026-03-31_16-37-56.txt"
-    npz_filename = "opensignals_0007800F7623_2026-03-31_16-37-56.npz"
-    npz_path = "data/ground_truth/opensignals/extracted_npy_files/31032026/Julian_31_03_2/"
+def main() -> None:
+    signal_path = "path/to/opensignals_recording.txt"
+    npz_filename = "ground_truth_signal.npz"
+    npz_path = "path/to/ground_truth_output"
 
     offset_and_saving_pipeline(signal_path=signal_path, npz_path=npz_path, npz_filename=npz_filename)
-    
-    
+
+
+if __name__ == "__main__":
+    main()
     
