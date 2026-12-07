@@ -10,6 +10,10 @@ It might differ from the original implementation.
 1. Set `batch.pipelines` to `[nair]` and configure Nair settings in `scripts/run_batch_config.yaml`.
 2. Run the unified batch runner with `python scripts/run_batch.py`.
 
-The batch runner generates a per-recording config from the inline Nair template
-in `scripts/run_batch_config.yaml`. Run the Nair entry point through the batch
-runner so it receives that generated config.
+The numbered image below illustrates facial landmark indices used when defining
+landmark-based regions with dlib:
+
+![Numbered facial landmarks](./landmark_numbering.png)
+
+Pipeline settings and recording paths are supplied through the batch configuration
+and generated per-recording settings. The entry script contains its own Usage details.

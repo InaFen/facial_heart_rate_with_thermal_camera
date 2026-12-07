@@ -1,3 +1,13 @@
+"""Functionality:
+
+Uses Dlib facial landmarks to annotate thermal video and construct masks for facial
+ROIs such as the forehead, cheeks, nose, and chin.
+
+Usage:
+    The shared ROI pipeline calls the mask-generation helper for Dlib-based Nair runs.
+    Landmark indices are illustrated in the Nair reimplementation README.
+"""
+
 import cv2
 import dlib
 import numpy as np
@@ -105,11 +115,8 @@ def apply_dlib_to_thermal_video(
 
     vs = cv2.VideoCapture(video_path)
     input_fps = fps 
-    delay = int(1000 / input_fps)
 
     writer = None
-    (W, H) = (None, None)
-    frame_counter = 0
 
     roi_mask_log = []
     roi_names = ["forehead", "left_cheek", "right_cheek", "nose", "chin"]
@@ -133,8 +140,6 @@ def apply_dlib_to_thermal_video(
         if not grabbed:
             break
 
-        frame_counter += 1
-
         if resize_frame:
             frame = imutils_resize(frame, width=300)
 
@@ -143,8 +148,6 @@ def apply_dlib_to_thermal_video(
             frame = cv2.flip(frame, 0)
 
         frame_gray = cv2.cvtColor(frame, cv2.COLOR_BGRA2GRAY)
-        frame_gray_original = cv2.cvtColor(frame_display, cv2.COLOR_BGRA2GRAY)
-
         rects = detector(frame_gray, upsample_num_times=upsample)
 
         frame_roi_masks = {}
@@ -215,9 +218,6 @@ def apply_dlib_to_thermal_video(
             }
 
         roi_mask_log.append(frame_roi_masks)
-
-        if W is None or H is None:
-            (H, W) = frame_gray.shape[:2]
 
         if writer is None:
             fourcc = cv2.VideoWriter_fourcc(*"mp4v")

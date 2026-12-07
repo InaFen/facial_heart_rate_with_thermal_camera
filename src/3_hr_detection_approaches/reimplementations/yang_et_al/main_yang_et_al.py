@@ -1,3 +1,14 @@
+"""Functionality:
+
+Reimplements the Yang et al. thermal-face heart-rate estimation method, including
+spatiotemporal graph processing and optional comparison with ECG ground truth.
+
+Usage:
+    Configure Yang and per-recording settings through the batch configuration, then
+    launch this entry point via ``scripts/run_batch.py``. The runner provides the
+    generated configuration and required environment variables.
+"""
+
 import sys
 import os
 import matplotlib.pyplot as plt
@@ -17,9 +28,9 @@ with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
 	RUN_BATCH_CONFIG = yaml.safe_load(handle)
 YANG_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["yang"]["settings"]
 
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_face_tracking import track_face, filter_out_pixels_below_threshold_in_roi_pixel_data, save_threshold_snapshot
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_face_tracking import filter_out_pixels_below_threshold_in_roi_pixel_data, save_threshold_snapshot
 from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_spatial_temporal_graph import build_block_features_from_roi_pixel_data, build_spatiotemporal_graph, add_centroids_to_roi_data, denoise_via_laplacian
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_plotting import plot_signal_each_roi_seperately, plot_flattened_signal_each_roi, plot_denoised_signal_unflat, plot_original_vs_denoised, plot_principal_components_in_seperate_plots, plot_chosen_component
+from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_plotting import plot_signal_each_roi_seperately, plot_original_vs_denoised, plot_principal_components_in_seperate_plots, plot_chosen_component
 from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import pca, apply_butterworth_bandpass_filter, transform_flatten_signal_to_original_shape, find_most_periodic_pca_component
 from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,

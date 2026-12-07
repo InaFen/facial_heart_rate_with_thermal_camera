@@ -1,3 +1,13 @@
+"""Functionality:
+
+Locates and tracks a face in thermal frames, builds ROI pixel data, and supports
+threshold-based pixel filtering and diagnostic snapshots.
+
+Usage:
+    These helpers are called by the Yang pipeline. Camera-specific tracking and
+    threshold settings come from the batch configuration.
+"""
+
 import cv2
 import numpy as np
 

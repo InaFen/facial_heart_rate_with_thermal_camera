@@ -1,6 +1,15 @@
+"""Functionality:
+
+Provides signal reshaping, Butterworth bandpass filtering, PCA, and periodic-component
+selection for the Yang heart-rate pipeline.
+
+Usage:
+    These processing helpers are called by the Yang pipeline and its random baseline.
+    Frequency and component settings are passed from their callers.
+"""
+
 from scipy.signal import butter, filtfilt
 import numpy as np
-import matplotlib.pyplot as plt
 
 def transform_flatten_signal_to_original_shape(block_features, flattened_signal):
     """
@@ -86,7 +95,6 @@ def pca(data, num_components):
 
     # Sort eigenvalues and corresponding eigenvectors
     sorted_indices = np.argsort(eigenvalues)[::-1]
-    sorted_eigenvalues = eigenvalues[sorted_indices]
     sorted_eigenvectors = eigenvectors[:, sorted_indices]
 
     # Select the top 'num_components' eigenvectors

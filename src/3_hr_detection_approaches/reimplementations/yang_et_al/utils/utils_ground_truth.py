@@ -1,3 +1,13 @@
+"""Functionality:
+
+Loads ECG ground truth, extracts time-aligned segments, detects beats, and calculates
+mean heart rate from peak times.
+
+Usage:
+    The Yang pipeline uses these helpers for optional prediction-to-ground-truth
+    comparisons. The signal path and comparison interval come from its configuration.
+"""
+
 import numpy as np
 from scipy.signal import find_peaks
 

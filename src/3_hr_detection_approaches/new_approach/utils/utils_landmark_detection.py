@@ -1,3 +1,13 @@
+"""Functionality:
+
+Provides facial landmark detection, thermal-frame parsing, ROI mask construction,
+and ROI visualization helpers used by the HR-detection pipelines.
+
+Usage:
+    These helpers are called by the new-approach and reimplementation pipelines;
+    configure ROI and input settings through the pipeline configuration.
+"""
+
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -95,8 +105,6 @@ def apply_facemesh_to_thermal_video(
         ret, frame = cap.read()
         if not ret:
             break
-
-        thermal_original = frame.copy()
 
         if flip_upside_down:
             frame = cv2.flip(frame, 0)
@@ -1029,14 +1037,3 @@ def plot_roi_temperature_means(roi_pixel_data: List[Dict[str, Dict[str, object]]
     plt.grid(True)
     plt.tight_layout()
     plt.show()
-
-
-if __name__ == "__main__":
-    gray_dir = "data/lepton/processed_lepton_data/29122025_interpolated/"
-    output_npz = "data/saved_data/roi_pixel_data_from_gray.npz"
-
-    path_pixels_log = "data/yang_et_al/roi_pixel_log.npy"
-    roi_mask_log =np.load(path_pixels_log, allow_pickle=True)
-
-    roi_pixel_data = apply_roi_masks_to_gray_frames(gray_dir=gray_dir, roi_mask_log=roi_mask_log, output_npz=output_npz)
-    plot_roi_temporal_means(roi_pixel_data=roi_pixel_data, fps=8.77)

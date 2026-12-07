@@ -1,3 +1,13 @@
+"""Functionality:
+
+Plots per-ROI signals, denoised signals, principal components, and selected heart-rate
+components, with optional high-temperature interval highlighting.
+
+Usage:
+    Called by the Yang pipeline and its random baseline; plot generation and save
+    locations are controlled by pipeline settings.
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
 import numpy as np

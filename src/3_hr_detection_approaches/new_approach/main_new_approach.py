@@ -1,3 +1,14 @@
+"""Functionality:
+
+Runs the project's thermal-video heart-rate pipeline, including ROI processing,
+sub-ROI signal selection, HR estimation, optional ground-truth comparison, and outputs.
+
+Usage:
+    Configure the new pipeline and recording paths through the batch configuration,
+    then launch this entry point via ``scripts/run_batch.py``. The batch runner supplies
+    the per-recording settings and required environment variables.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -290,7 +301,6 @@ def process_subroi_grid(
         ),
     ]
 
-    cmap = plt.get_cmap("tab10")
     # Keep the RAW-stage sub-ROI means around for the water experiment: the loop variable
     # subroi_means below is overwritten by the later Gaussian-smoothed stage, but the water
     # experiment needs the unprocessed (raw) temperature signal of the selected sub-ROI.

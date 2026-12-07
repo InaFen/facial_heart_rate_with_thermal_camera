@@ -1,3 +1,13 @@
+"""Functionality:
+
+Builds spatiotemporal graphs from ROI signals and coordinates, then denoises the
+signals using the graph Laplacian.
+
+Usage:
+    The Yang pipeline calls these helpers after ROI extraction to construct graph
+    features and denoise them before heart-rate estimation.
+"""
+
 import numpy as np
 from scipy.spatial.distance import cdist
 from scipy import sparse
@@ -59,7 +69,6 @@ def build_block_features_from_roi_pixel_data(roi_pixel_data):
     """
     T = len(roi_pixel_data)
     roi_names = list(roi_pixel_data[0].keys())
-    N = len(roi_names)
     block_features = []
     for t in range(T):
         feats_t = []
@@ -90,7 +99,6 @@ def build_spatiotemporal_graph(block_features, temporal_weight=0.1, sigma_spatia
     # Get dimensions
     num_frames = len(block_features) # Number of frames (T)
     num_blocks = block_features[0].shape[0] # Number of blocks (= subregions) (N)
-    D = block_features[0].shape[1] # Feature dimension
     total = num_blocks * num_frames # Total number of nodes
     adjacency_matrix = np.zeros((total, total), dtype=float) # Adjacency matrix (W)
 

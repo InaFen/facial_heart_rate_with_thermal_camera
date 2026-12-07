@@ -87,7 +87,6 @@ class Config:
         processing_data = data['processing']
         timing_data = data['timing']
         # roi definitions may be provided as 'roi_landmarks_options' at top-level
-        roi_data = data.get('roi_landmarks', {})
         roi_options = data.get('roi_landmarks_options', {})
 
         return cls(

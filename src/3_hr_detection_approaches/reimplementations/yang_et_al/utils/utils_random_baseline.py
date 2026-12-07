@@ -1,3 +1,13 @@
+"""Functionality:
+
+Runs a randomized baseline through the Yang pipeline's denoising and heart-rate
+component-selection stages, returning the selected PCA component.
+
+Usage:
+    Called by the Yang pipeline when random-baseline evaluation is enabled; its seed
+    and plotting behavior are supplied by the pipeline configuration.
+"""
+
 import numpy as np
 
 from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_plotting import (

@@ -1,3 +1,13 @@
+"""Functionality:
+
+Calculates signal-quality scores, generates a PPG-like signal from ROI signals, and
+extracts a smooth heart-rate curve from its time-frequency representation.
+
+Usage:
+    These helpers are used by the Nair reimplementation. Their signal and frequency
+    settings are supplied by the pipeline configuration.
+"""
+
 import numpy as np
 
 def compute_quality_index(signal, fs, normal_hr_freq):

@@ -1,3 +1,14 @@
+"""Functionality:
+
+Reimplements the Nair et al. thermal-face heart-rate estimation method and optionally
+compares its prediction with ECG ground truth.
+
+Usage:
+    Configure Nair and per-recording settings through the batch configuration, then
+    launch this entry point via ``scripts/run_batch.py``. The runner provides the
+    generated configuration and required environment variables.
+"""
+
 import sys
 from collections import defaultdict
 import numpy as np
