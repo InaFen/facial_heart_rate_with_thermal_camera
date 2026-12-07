@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-from utils_data_extraction import extract_frame_number_from_csv, read_thermal_csv
+from experiments.debugging.flir_a300_data_analysis.utils_data_extraction import extract_frame_number_from_csv, read_thermal_csv
 
 def plot_roi_mean_temperature(frame_numbers: list, mean_temperatures: list, fps: float, ecg_signal: np.ndarray = None, ecg_fs: float = None, ecg_units: str = None, offset: float = None) -> None:
     """

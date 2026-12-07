@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 
-from utils_data_extraction import extract_frame_number_from_csv, read_thermal_csv
+from experiments.debugging.flir_a300_data_analysis.utils_data_extraction import extract_frame_number_from_csv, read_thermal_csv
 
 
 def roi_pixels_from_bounds(roi_bounds: tuple[int, int, int, int]) -> list[tuple[int, int]]:

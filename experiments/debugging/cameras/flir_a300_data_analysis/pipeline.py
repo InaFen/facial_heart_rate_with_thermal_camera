@@ -1,4 +1,4 @@
-from utils_data_extraction import (
+from experiments.debugging.flir_a300_data_analysis.utils_data_extraction import (
     define_roi_pixel_from_first_frame,
     extract_frame_number_from_csv,
     read_all_thermal_frames,
@@ -8,8 +8,8 @@ from pathlib import Path
 import sys 
 import numpy as np
 
-from utils_roi_data import compute_roi_mean_temperature_all_frames, plot_roi_mean_temperature
-from utils_subrois import (
+from experiments.debugging.flir_a300_data_analysis.utils_roi_data import compute_roi_mean_temperature_all_frames, plot_roi_mean_temperature
+from experiments.debugging.flir_a300_data_analysis.utils_subrois import (
     generate_subroi_bounds,
     generate_subroi_bounds_multi,
     compute_mean_temperatures_for_roi_bounds,
