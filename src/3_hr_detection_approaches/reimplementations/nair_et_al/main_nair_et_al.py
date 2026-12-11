@@ -34,7 +34,7 @@ NAIR_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["nair"]["settings"]
 from src.hr_detection_approaches.reimplementations.nair_et_al.utils.utils_hr_detection import generate_ppg_signal, extract_curve
 from src.hr_detection_approaches.new_approach.classes.user_input import Config
 from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
-from src.hr_detection_approaches.new_approach.utils.utils_pixels import maybe_split_single_roi_and_save_overlay
+from src.hr_detection_approaches.new_approach.utils.utils_subroi_data import maybe_split_single_roi_and_save_overlay
 from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import (
 	load_high_temp_bands,
 	shade_high_temp_bands,

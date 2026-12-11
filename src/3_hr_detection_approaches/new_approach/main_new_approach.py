@@ -52,7 +52,22 @@ from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection imp
     _parse_asc_file,
     load_gray_frame,
 )
-from src.hr_detection_approaches.new_approach.utils.utils_pixels import compute_subroi_means, write_subrois_video, plot_subroi_means, bandpass_subroi_means, plot_subroi_psds, select_best_subroi, save_subroi_overlay_with_highlight, compute_subroi_location_info, save_roi_overlay_green, save_first_frame_of_video, save_gaussian_before_after_first_frame, plot_subroi_signals_before_after_bandpass
+from src.hr_detection_approaches.new_approach.utils.utils_subroi_signals import (
+    bandpass_subroi_means,
+    compute_subroi_means,
+    plot_subroi_means,
+    plot_subroi_psds,
+    select_best_subroi,
+)
+from src.hr_detection_approaches.new_approach.utils.utils_subroi_visualization import (
+    compute_subroi_location_info,
+    plot_subroi_signals_before_after_bandpass,
+    save_first_frame_of_video,
+    save_gaussian_before_after_first_frame,
+    save_roi_overlay_green,
+    save_subroi_overlay_with_highlight,
+    write_subrois_video,
+)
 from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import (
     compute_high_temp_bands,
     save_water_timestamps,
