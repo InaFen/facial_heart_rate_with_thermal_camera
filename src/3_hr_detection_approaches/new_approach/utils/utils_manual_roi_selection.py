@@ -6,36 +6,6 @@ Usage:
     Call ``select_roi_geometry`` from an ROI pipeline, then pass the returned
     geometry to ``build_manual_roi_mask``. The backend can be selected explicitly
     or through ``MANUAL_ROI_BACKEND``.
-
-This module centralizes the *interactive* part of manual ROI drawing so the
-heavy frame-reading functions (gray/asc/npy) only have to:
-
-1. produce a display frame (BGR uint8),
-2. ask the user to draw the ROI via :func:`select_roi_geometry`,
-3. turn the returned geometry into a mask via :func:`build_manual_roi_mask`.
-
-Two backends are provided:
-
-* ``"cv2"``     – the classic OpenCV ``selectROI`` / mouse-callback windows. Only
-  works on a machine with a display (``$DISPLAY`` / native GUI).
-* ``"browser"`` – a tiny self-contained HTTP server (Python stdlib only) that
-  serves an HTML canvas. The user draws the ROI in a web browser and the
-  coordinates are POSTed back. This is the headless-server friendly backend
-  (e.g. when running over VS Code Remote SSH, where the forwarded ``localhost``
-  port can be opened in the local browser).
-
-The backend is chosen by :func:`select_roi_geometry` from the ``backend``
-argument or the ``MANUAL_ROI_BACKEND`` environment variable (``auto`` picks
-``browser`` when no ``$DISPLAY`` is available).
-
-Geometry returned by :func:`select_roi_geometry` is a plain dict, one of::
-
-    {"mode": "rectangle", "rect": [x, y, w, h]}
-    {"mode": "polygon",   "points": [[x, y], ...]}
-    {"mode": "point",     "point": [x, y]}
-    {"mode": "point_surrounding", "point": [x, y]}
-
-All coordinates are in native image-pixel space.
 """
 
 from __future__ import annotations
