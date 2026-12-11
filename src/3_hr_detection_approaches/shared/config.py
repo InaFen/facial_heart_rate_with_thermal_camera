@@ -1,7 +1,7 @@
 """Functionality:
 
-Loads per-recording YAML settings into a typed configuration object for the
-heart-rate detection pipeline.
+Loads shared per-recording YAML settings into a typed configuration object for
+the heart-rate detection approaches.
 
 Usage:
     The pipeline and batch runner load configurations through ``Config.from_yaml``.

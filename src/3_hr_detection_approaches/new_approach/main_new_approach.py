@@ -44,7 +44,7 @@ CAMERA_FILTER_SETTINGS = NEW_APPROACH_SETTINGS["filter_settings_by_camera"].get(
 if CAMERA_FILTER_SETTINGS is None:
     raise ValueError(f"No new-approach filter settings configured for camera {CAMERA_NAME!r}.")
 
-from src.hr_detection_approaches.new_approach.classes.user_input import Config
+from src.hr_detection_approaches.shared.config import Config
 from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
 from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (

@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import yaml
-from src.hr_detection_approaches.new_approach.classes.user_input import Config
+from src.hr_detection_approaches.shared.config import Config
 from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
     apply_facemesh_to_thermal_video,
     apply_roi_masks_to_video,
