@@ -245,7 +245,7 @@ def build_row_config(
 	config["timing"]["time_first_frame_ecg"] = 0.0
 	config["timing"]["timespan_signal_to_look_at"] = timespan
 
-	config["processing"]["plot_steps"] = False
+	config["processing"]["plot_steps"] = RUN_BATCH_CONFIG["batch"]["plot_steps"]
 
 	# Manual ROI selection (enabled when the roi_name contains "manual"). The single
 	# manual ROI is named after roi_name and is optionally split into a grid of

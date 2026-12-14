@@ -200,7 +200,6 @@ if not config_path:
         "NEW_APPROACH_CONFIG_PATH is required; run the new approach through scripts/run_batch.py."
     )
 configs = Config.from_yaml(config_path)
-configs.plot_steps = False
 
 plots_save_dir = os.environ.get(PLOTS_SAVE_DIR_ENV_VAR)
 output_root = (

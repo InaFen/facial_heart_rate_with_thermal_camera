@@ -30,6 +30,7 @@ batch:
   limit_rows: null
   dry_run: false
   save_plots: true
+  plot_steps: true
   overwrite_existing_files: true
   water_experiment: false
   run_for_visualization: false
@@ -86,7 +87,6 @@ pipelines:
   yang:
     template_config_data:
       processing:
-        plot_steps: false
         bandpass_lowcut: 0.667
         bandpass_highcut: 1.667
         bandpass_order: 2
@@ -105,7 +105,6 @@ pipelines:
   nair:
     template_config_data:
       processing:
-        plot_steps: true
         bandpass_lowcut: 0.4
         bandpass_highcut: 4.0
         bandpass_order: 5
@@ -127,8 +126,7 @@ pipelines:
         roi_signal_water: 2
   new:
     template_config_data:
-      processing:
-        plot_steps: true
+      processing: {}
     settings:
       gaussian_sigma: null
       subroi_grid_rows: 2

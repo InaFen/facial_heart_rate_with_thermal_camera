@@ -245,6 +245,7 @@
         "limit_rows",
         "dry_run",
         "save_plots",
+        "plot_steps",
         "overwrite_existing_files",
         "water_experiment",
         "manual_roi_mode",
@@ -316,7 +317,11 @@
         },
         "save_plots": {
           "type": "boolean",
-          "description": "Save pipeline plots for each recording."
+          "description": "Store generated pipeline plots in a per-recording plots folder instead of the configured default output folder."
+        },
+        "plot_steps": {
+          "type": "boolean",
+          "description": "Enable or skip intermediate diagnostic plots across all selected pipelines; independent of the per-recording output folder selected by save_plots."
         },
         "overwrite_existing_files": {
           "type": "boolean",
@@ -490,14 +495,7 @@
         "processing": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "plot_steps"
-          ],
           "properties": {
-            "plot_steps": {
-              "type": "boolean",
-              "description": "Enable the pipeline's diagnostic plots."
-            },
             "bandpass_lowcut": {
               "type": "number",
               "exclusiveMinimum": 0,

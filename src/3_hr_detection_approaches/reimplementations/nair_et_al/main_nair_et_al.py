@@ -57,10 +57,6 @@ PLOTS_OUTPUT_DIR = (
     else PROJECT_ROOT / RUN_BATCH_CONFIG["paths"]["nair_default_plots_dir"]
 )
 
-# When a plots directory is provided (e.g. run_batch with save_plots=True), save
-# all `plot_steps` figures even if configs.plot_steps is False.
-SAVE_ALL_PLOTS = PLOTS_SAVE_DIR is not None
-
 configs = Config.from_yaml(CONFIGS_PATH)
 
 
@@ -195,7 +191,7 @@ bandpassed_mean_values_subregions = np.zeros_like(mean_values_subregions, dtype=
 for subregion in range(len(subregions_names)):
     bandpassed_mean_values_subregions[subregion] = apply_butterworth_bandpass_filter(signal = mean_values_subregions[subregion], lowcut = configs.bandpass_lowcut, highcut = configs.bandpass_highcut, fs = configs.fps, order = configs.bandpass_order)
 
-    if configs.plot_steps or SAVE_ALL_PLOTS:
+    if configs.plot_steps:
         # Plot signal before and after bandpass filtering for all subregions
         bandpassed = np.array(bandpassed_mean_values_subregions)
         raw = np.array(mean_values_subregions)
@@ -230,7 +226,7 @@ for subregion in range(len(subregions_names)):
 # Columns = time frames -> siginificant temporal signals in V (Nair et al.)
 U, S, Vh = np.linalg.svd(bandpassed_mean_values_subregions, full_matrices=False)
 
-if configs.plot_steps or SAVE_ALL_PLOTS:
+if configs.plot_steps:
     num_components = Vh.shape[0]
     fig = plt.figure(figsize=(12, 6))
     for i in range(num_components):
@@ -246,7 +242,7 @@ if configs.plot_steps or SAVE_ALL_PLOTS:
 # Apply signal quality indices to select the best accumalated components
 optimal_vh_components = generate_ppg_signal(signals = Vh, fs = configs.fps, normal_hr_freq = NORMAL_HR_FREQ)
 
-if configs.plot_steps or SAVE_ALL_PLOTS:
+if configs.plot_steps:
     fig = plt.figure(figsize=(12, 6))
     plt.plot(optimal_vh_components[:])
     plt.title(f'Optimal Component')
@@ -259,7 +255,7 @@ if configs.plot_steps or SAVE_ALL_PLOTS:
 # 03_optimal_component_no_unit.png in the same (grid-less) format as the Yang et al.
 # chosen_component plot. Created whenever plots are saved OR the water experiment is
 # active (the water experiment additionally saves a highlighted copy below).
-if configs.plot_steps or SAVE_ALL_PLOTS or WATER_EXPERIMENT:
+if configs.plot_steps or WATER_EXPERIMENT:
     time = np.arange(len(optimal_vh_components)) / configs.fps
 
     fig = plt.figure(figsize=(10, 4))
@@ -298,7 +294,7 @@ heart_rate_candidates = frequencies * 60
 # Choose smooth, dominant curve in the STFT magnitude as heart rate curve
 hr_curve = extract_curve(short_time_fourier_ppg_magnitude, heart_rate_candidates, SMOOTHNESS_PENALTY)
 
-if configs.plot_steps or SAVE_ALL_PLOTS:
+if configs.plot_steps:
     fig = plt.figure(figsize=(12, 6))
     plt.plot(hr_curve[:])
     plt.title(f'Extracted Heart Rate Curve')
