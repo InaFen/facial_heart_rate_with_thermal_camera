@@ -75,10 +75,10 @@ criterion and the composite is built around it, so the two usually agree.)
 
 Usage
 -----
-    python -m src.metrics.summarize_metrics             # always uses the composite criterion
-    python -m src.metrics.summarize_metrics --verbose   # also print the per-recording ranking
-    python -m src.metrics.summarize_metrics --exclude-manual-rectangle  # drop manual_rectangle ROIs
-    python -m src.metrics.summarize_metrics --include-side-view-in-ranking  # rank all recordings/approach
+    python src/4_evaluation_of_hr_detection/2_analyze_findings/summarize_metrics.py
+    python src/4_evaluation_of_hr_detection/2_analyze_findings/summarize_metrics.py --verbose
+    python src/4_evaluation_of_hr_detection/2_analyze_findings/summarize_metrics.py --exclude-manual-rectangle
+    python src/4_evaluation_of_hr_detection/2_analyze_findings/summarize_metrics.py --include-side-view-in-ranking
 """
 
 from __future__ import annotations

@@ -40,22 +40,21 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 
-try:  # normal package import (python -m src.metrics.create_table)
-    from src.metrics.summarize_metrics import group_scores
-except ModuleNotFoundError:  # allow running this file directly
-    import sys
+ANALYZE_FINDINGS_DIR = Path(__file__).resolve().parents[1]
+if str(ANALYZE_FINDINGS_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYZE_FINDINGS_DIR))
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.metrics.summarize_metrics import group_scores
+from summarize_metrics import group_scores
 
-# Repository root: src/metrics/create_table.py -> parents[2] == project root.
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# Path layout: src/4_evaluation_of_hr_detection/2_analyze_findings/create_tables/file.py
+REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_INPUT_CSV = REPO_ROOT / "saved_results" / "all_npz_metrics.csv"
 DEFAULT_OUTPUT_CSV = REPO_ROOT / "saved_results" / "table_side_view_own_approach.csv"
 DEFAULT_OUTPUT_TEX = REPO_ROOT / "saved_results" / "table_side_view_own_approach.tex"

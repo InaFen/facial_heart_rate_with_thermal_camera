@@ -65,61 +65,39 @@ candidate ROI's ``signal_hr_mean_abs_diff_to_gt_mean`` and summarise those per-R
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
-try:  # normal package import (python -m src.metrics.create_tables_for_paper)
-    from src.metrics.create_tables.create_tables_helpers import (
-        REPO_ROOT,
-        _APPROACH_LABELS,
-        _APPROACH_ORDER,
-        _CAMERA_DISPLAY,
-        _CAMERA_ORDER,
-        _COLUMN_SOURCES,
-        _TIME_SEGMENT_RE,
-        _approach_label,
-        _detect_approach,
-        _detect_camera,
-        _finalize_table,
-        _parse_participant_experiment,
-        _variant_has_data,
-        _variant_score_row,
-    )
-    from src.analyze_results.summarize_metrics import (
-        COMPOSITE_METRICS,
-        IGNORED_APPROACH_ROIS,
-        group_scores,
-        selection_score,
-    )
-except ModuleNotFoundError:  # allow running this file directly
-    import sys
+ANALYZE_FINDINGS_DIR = Path(__file__).resolve().parents[1]
+if str(ANALYZE_FINDINGS_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYZE_FINDINGS_DIR))
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.metrics.create_tables.create_tables_helpers import (
-        REPO_ROOT,
-        _APPROACH_LABELS,
-        _APPROACH_ORDER,
-        _CAMERA_DISPLAY,
-        _CAMERA_ORDER,
-        _COLUMN_SOURCES,
-        _TIME_SEGMENT_RE,
-        _approach_label,
-        _detect_approach,
-        _detect_camera,
-        _finalize_table,
-        _parse_participant_experiment,
-        _variant_has_data,
-        _variant_score_row,
-    )
-    from src.analyze_results.summarize_metrics import (
-        COMPOSITE_METRICS,
-        IGNORED_APPROACH_ROIS,
-        group_scores,
-        selection_score,
-    )
+from create_tables.create_tables_helpers import (
+    REPO_ROOT,
+    _APPROACH_LABELS,
+    _APPROACH_ORDER,
+    _CAMERA_DISPLAY,
+    _CAMERA_ORDER,
+    _COLUMN_SOURCES,
+    _TIME_SEGMENT_RE,
+    _approach_label,
+    _detect_approach,
+    _detect_camera,
+    _finalize_table,
+    _parse_participant_experiment,
+    _variant_has_data,
+    _variant_score_row,
+)
+from summarize_metrics import (
+    COMPOSITE_METRICS,
+    IGNORED_APPROACH_ROIS,
+    group_scores,
+    selection_score,
+)
 
 # Override the approach sort order imported from create_table.py: own approach on top,
 # then Yang et al., then Nair et al.  Every other function in this module uses
@@ -461,9 +439,9 @@ def _weighted_composite_scores(
     """Weighted composite score where ``hr_agreement_fraction`` gets ``accuracy_weight``.
 
     The remaining ``(1 - accuracy_weight)`` is distributed equally among the other
-    sub-metrics in :data:`~src.metrics.summarize_metrics.COMPOSITE_METRICS`.  Returns a
+    sub-metrics in :data:`summarize_metrics.COMPOSITE_METRICS`. Returns a
     list of "lower is better" scores (the same convention as
-    :func:`~src.metrics.summarize_metrics.group_scores`).
+    :func:`summarize_metrics.group_scores`).
     """
     other_metrics = [m for m in COMPOSITE_METRICS if m != "hr_agreement_fraction"]
     n_other = len(other_metrics)  # 5 when COMPOSITE_METRICS has 6 entries
