@@ -1,7 +1,7 @@
 # Paths are relative to the repository root.
 pipelines:
   yang:
-    main_script: src/approaches/yang_et_al/main_yang_et_al.py
+    main_script: src/hr_detection_approaches/reimplementations/yang_et_al/main_yang_et_al.py
     config_env_var: YANG_CONFIG_PATH
     plots_env_var: YANG_PLOTS_SAVE_DIR
     output_subdir: yang_et_al
@@ -30,7 +30,7 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   nair:
-    main_script: src/approaches/nair_et_al/main_nair_et_al.py
+    main_script: src/hr_detection_approaches/reimplementations/nair_et_al/main_nair_et_al.py
     config_env_var: NAIR_CONFIG_PATH
     plots_env_var: NAIR_PLOTS_SAVE_DIR
     output_subdir: nair_et_al
@@ -63,7 +63,7 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   new:
-    main_script: src/approaches/new_approach/main_new_approach.py
+    main_script: src/3_hr_detection_approaches/new_approach/2_hr_detection_based_on_camera_hardware_noise/main_new_approach.py
     config_env_var: NEW_APPROACH_CONFIG_PATH
     plots_env_var: NEW_APPROACH_PLOTS_SAVE_DIR
     output_subdir: new_approach
