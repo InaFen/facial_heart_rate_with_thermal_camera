@@ -4,8 +4,8 @@ Splits ROI pixel data into sub-ROIs and prepares the corresponding overlay video
 and first-frame image.
 
 Usage:
-    Called by the new-approach, Nair, and Yang pipelines when a single ROI should
-    be divided into configured sub-ROIs.
+    Called by the Nair and Yang pipelines when a single ROI should be divided
+    into configured sub-ROIs.
 """
 
 import os

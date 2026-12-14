@@ -1,29 +1,11 @@
 """Functionality:
 
-Shares high-temperature time bands across the new, Yang, and Nair pipelines.
+Shares high-temperature (= water and not background) time bands across the new, Yang, and Nair pipelines (needed for water experiment).
 
 Usage:
     The new-approach pipeline saves the bands and the Yang/Nair pipelines load them
     for plot highlighting. Set ``WATER_EXPERIMENT_TIMESTAMPS_PATH`` to override the
     default output path.
-
-The new-approach pipeline determines, from the RAW signal of the selected sub-ROI,
-every frame whose temperature is >= a threshold ("high-temperature" frames) and
-saves their timestamps to a single, well-known JSON file. The Yang et al. and Nair
-et al. pipelines reuse those timestamps to shade the same time spans on their final
-component plots, so all three approaches highlight identical periods.
-
-Reuse contract
---------------
-* Timestamps are stored as ``high_temperature_bands_s`` -> a list of ``[start_s, end_s]``
-  spans (seconds from the segment start), already merged over consecutive frames. They
-  are independent of the frame rate, so any pipeline can shade them directly via
-  :func:`shade_high_temp_bands` without re-deriving anything.
-* The frame indices / fps are stored as well so the bands can be recomputed if needed
-  (:func:`load_high_temp_bands` falls back to them).
-* The file location defaults to ``saved_results/water_experiment/high_temp_timestamps.json``
-  and is overridable via the ``WATER_EXPERIMENT_TIMESTAMPS_PATH`` env var (so run_batch
-  can point all three pipelines at the same per-recording file).
 """
 from __future__ import annotations
 

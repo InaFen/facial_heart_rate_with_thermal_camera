@@ -793,7 +793,7 @@ def apply_roi_masks_to_gray_frames(
         roi_pixel_data: list (per frame) of dicts {roi_name: {"coords", "values", "mean_value"}}
     """
     # Import extension function here to avoid circular imports
-    from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import (
+    from src.hr_detection_approaches.new_approach.utils.utils_roi import (
         extend_forehead_roi_upward,
         is_forehead_roi,
     )
