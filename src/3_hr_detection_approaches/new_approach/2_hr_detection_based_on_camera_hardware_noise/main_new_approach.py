@@ -81,7 +81,6 @@ from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground
 CONFIG_PATH_ENV_VAR = "NEW_APPROACH_CONFIG_PATH"
 PLOTS_SAVE_DIR_ENV_VAR = "NEW_APPROACH_PLOTS_SAVE_DIR"
 GAUSSIAN_KERNEL_SIZE = CAMERA_FILTER_SETTINGS["gaussian_kernel_size"]
-GAUSSIAN_SIGMA = NEW_SETTINGS["gaussian_sigma"]
 SUBROI_GRID_ROWS = NEW_SETTINGS["subroi_grid_rows"]
 SUBROI_GRID_COLS = SUBROI_GRID_ROWS
 LOWCUT_BANDPASS = CAMERA_FILTER_SETTINGS["lowcut_bandpass"]
@@ -643,7 +642,7 @@ for roi_name in roi_names:
     # (ROI lengths of frames are not alligned to each other as not needed, only inside each frame seperately).
     if GAUSSIAN_KERNEL_SIZE < 1 or GAUSSIAN_KERNEL_SIZE % 2 == 0:
         raise ValueError(f"GAUSSIAN_KERNEL_SIZE must be a positive odd integer, got {GAUSSIAN_KERNEL_SIZE}")
-    sigma_used = float(GAUSSIAN_SIGMA) if GAUSSIAN_SIGMA is not None else GAUSSIAN_KERNEL_SIZE / 2.0
+    sigma_used = GAUSSIAN_KERNEL_SIZE / 2.0
 
     smoothed_frames: list[np.ndarray] = []
     for _gauss_frame_idx, (values, coords) in enumerate(zip(raw_frame_signals, coords_per_frame)):
