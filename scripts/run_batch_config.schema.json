@@ -95,8 +95,26 @@
       "description": "Shared ROI-processing behavior used by the detection and extraction pipelines.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["forehead_extension"],
+      "required": ["ema", "forehead_extension"],
       "properties": {
+        "ema": {
+          "type": "object",
+          "description": "Shared exponential moving-average settings for ROI landmark smoothing.",
+          "additionalProperties": false,
+          "required": ["use_ema", "ema_alpha"],
+          "properties": {
+            "use_ema": {
+              "type": "boolean",
+              "description": "Enable EMA smoothing of FaceMesh landmarks."
+            },
+            "ema_alpha": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "EMA blending factor; lower values smooth more but add lag."
+            }
+          }
+        },
         "forehead_extension": {
           "type": "object",
           "description": "Settings for extending selected forehead masks toward the hairline.",
@@ -227,6 +245,8 @@
         "limit_rows",
         "dry_run",
         "save_plots",
+        "overwrite_existing_files",
+        "water_experiment",
         "manual_roi_mode",
         "manual_roi_split_enabled",
         "manual_roi_subroi_grid",
@@ -297,6 +317,14 @@
         "save_plots": {
           "type": "boolean",
           "description": "Save pipeline plots for each recording."
+        },
+        "overwrite_existing_files": {
+          "type": "boolean",
+          "description": "For the new pipeline, regenerate existing per-recording ROI mask logs and extracted ROI data; when false, reuse those cached files. Yang and Nair currently do not use this flag. Manual ROI mask cache behavior is controlled separately by overwrite_manual_roi_masks."
+        },
+        "water_experiment": {
+          "type": "boolean",
+          "description": "Set to true if running water tab experiment recordings are used (water tab on/off simulates temperature changes in blood vessels based on heart rate blood flow)."
         },
         "manual_roi_mode": {
           "type": "string",
@@ -463,19 +491,9 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "overwrite_existing_files",
-            "plot_steps",
-            "bandpass_lowcut",
-            "bandpass_highcut",
-            "bandpass_order",
-            "use_ema",
-            "ema_alpha"
+            "plot_steps"
           ],
           "properties": {
-            "overwrite_existing_files": {
-              "type": "boolean",
-              "description": "Regenerate pipeline outputs that already exist."
-            },
             "plot_steps": {
               "type": "boolean",
               "description": "Enable the pipeline's diagnostic plots."
@@ -494,16 +512,6 @@
               "type": "integer",
               "minimum": 1,
               "description": "Order of the signal band-pass filter."
-            },
-            "use_ema": {
-              "type": "boolean",
-              "description": "Apply exponential moving-average smoothing where supported."
-            },
-            "ema_alpha": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1,
-              "description": "EMA smoothing factor from 0 to 1; used when use_ema is true."
             }
           }
         }
@@ -516,7 +524,16 @@
       "properties": {
         "template_config_data": {
           "$ref": "#/$defs/pipelineTemplate",
-          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing.",
+          "allOf": [
+            {
+              "properties": {
+                "processing": {
+                  "required": ["bandpass_lowcut", "bandpass_highcut", "bandpass_order"]
+                }
+              }
+            }
+          ]
         },
         "settings": {
           "type": "object",
@@ -525,7 +542,6 @@
           "required": [
             "run_random_parallel",
             "random_seed",
-            "water_experiment",
             "subroi_grid_rows_by_roi"
           ],
           "properties": {
@@ -536,10 +552,6 @@
             "random_seed": {
               "type": "integer",
               "description": "Seed for reproducible random-baseline generation."
-            },
-            "water_experiment": {
-              "type": "boolean",
-              "description": "Enable water-experiment processing and outputs."
             },
             "subroi_grid_rows_by_roi": {
               "$ref": "#/$defs/subroiGridRows",
@@ -556,7 +568,16 @@
       "properties": {
         "template_config_data": {
           "$ref": "#/$defs/pipelineTemplate",
-          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing.",
+          "allOf": [
+            {
+              "properties": {
+                "processing": {
+                  "required": ["bandpass_lowcut", "bandpass_highcut", "bandpass_order"]
+                }
+              }
+            }
+          ]
         },
         "settings": {
           "type": "object",
@@ -568,7 +589,6 @@
             "stft_overlap",
             "smoothness_penalty",
             "normal_hr_freq",
-            "water_experiment",
             "plot_dpi",
             "subroi_grid_rows_by_roi"
           ],
@@ -597,10 +617,6 @@
               "exclusiveMinimum": 0,
               "description": "Reference heart-rate frequency in Hz used by the Nair method."
             },
-            "water_experiment": {
-              "type": "boolean",
-              "description": "Enable water-experiment processing and outputs."
-            },
             "plot_dpi": {
               "type": "integer",
               "minimum": 1,
@@ -621,7 +637,7 @@
       "properties": {
         "template_config_data": {
           "$ref": "#/$defs/pipelineTemplate",
-          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths, timing, and bandpass fields from the selected camera's new_approach.filter_settings_by_camera values."
         },
         "settings": {
           "type": "object",
@@ -635,7 +651,6 @@
             "subroi_weight_band_power",
             "subroi_weight_peak_clarity",
             "subroi_min_peak_clarity",
-            "water_experiment",
             "water_experiment_raw_threshold"
           ],
           "properties": {
@@ -682,13 +697,9 @@
               "maximum": 1,
               "description": "Optional minimum peak-clarity score for a candidate sub-ROI; null disables this gate."
             },
-            "water_experiment": {
-              "type": "boolean",
-              "description": "Enable water-experiment timestamps and visualization."
-            },
             "water_experiment_raw_threshold": {
               "type": "number",
-              "description": "Raw selected-sub-ROI temperature threshold in the recording's native units (for example, centi-Kelvin for Lepton)."
+              "description": "Raw selected-sub-ROI temperature threshold in the recording's native units (for example, centi-Kelvin for Lepton); used when batch.water_experiment is true."
             }
           }
         }

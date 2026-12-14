@@ -30,6 +30,8 @@ batch:
   limit_rows: null
   dry_run: false
   save_plots: true
+  overwrite_existing_files: true
+  water_experiment: false
   run_for_visualization: false
 
 paths:
@@ -84,17 +86,13 @@ pipelines:
   yang:
     template_config_data:
       processing:
-        overwrite_existing_files: true
         plot_steps: false
         bandpass_lowcut: 0.667
         bandpass_highcut: 1.667
         bandpass_order: 2
-        use_ema: true
-        ema_alpha: 0.15
     settings:
       run_random_parallel: false
       random_seed: 42
-      water_experiment: true
       subroi_grid_rows_by_roi:
         forehead: 3
         left_forehead: 2
@@ -107,20 +105,16 @@ pipelines:
   nair:
     template_config_data:
       processing:
-        overwrite_existing_files: true
         plot_steps: true
         bandpass_lowcut: 0.4
         bandpass_highcut: 4.0
         bandpass_order: 5
-        use_ema: true
-        ema_alpha: 0.15
     settings:
       apply_dlib_landmark_detection: true
       stft_window_size: 64
       stft_overlap: 56
       smoothness_penalty: 0.1
       normal_hr_freq: 1.3
-      water_experiment: true
       plot_dpi: 200
       subroi_grid_rows_by_roi:
         forehead: 3
@@ -134,13 +128,7 @@ pipelines:
   new:
     template_config_data:
       processing:
-        overwrite_existing_files: true
         plot_steps: true
-        bandpass_lowcut: 0.85
-        bandpass_highcut: 10.0
-        bandpass_order: 2
-        use_ema: true
-        ema_alpha: 0.15
     settings:
       gaussian_sigma: null
       subroi_grid_rows: 2
@@ -149,11 +137,20 @@ pipelines:
       subroi_weight_band_power: 0.5
       subroi_weight_peak_clarity: 0.5
       subroi_min_peak_clarity: null
-      water_experiment: false
       water_experiment_raw_threshold: 29175
+
+
+known_individuals:
+  - ina
+  - julian
+  - paulo
+
 
 # Settings that most likely don't have to be changed 
 roi_processing:
+  ema:
+    use_ema: true
+    ema_alpha: 0.15
   forehead_extension:
     trigger_landmarks: [103, 67, 109, 10, 338, 297, 332]
     temperature_tolerance_pct: 0.05
@@ -193,10 +190,3 @@ yang_vario_individual_overrides:
     threshold: 30.0
   paulo:
     threshold: 29.5
-
-
-
-known_individuals:
-  - ina
-  - julian
-  - paulo

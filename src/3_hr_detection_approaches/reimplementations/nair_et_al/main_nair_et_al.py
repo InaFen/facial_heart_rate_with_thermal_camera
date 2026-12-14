@@ -83,7 +83,7 @@ STFT_WINDOW_SIZE = NAIR_SETTINGS["stft_window_size"]
 STFT_OVERLAP = NAIR_SETTINGS["stft_overlap"]
 SMOOTHNESS_PENALTY = NAIR_SETTINGS["smoothness_penalty"]
 NORMAL_HR_FREQ = NAIR_SETTINGS["normal_hr_freq"]
-WATER_EXPERIMENT = NAIR_SETTINGS["water_experiment"]
+WATER_EXPERIMENT = RUN_BATCH_CONFIG["batch"]["water_experiment"]
 
 print("Nair parameters loaded for this run:")
 print(f"APPLY_DLIB_LANDMARK_DETECTION: {APPLY_DLIB_LANDMARK_DETECTION}")

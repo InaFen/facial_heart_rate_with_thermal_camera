@@ -59,7 +59,7 @@ configs = Config.from_yaml(CONFIGS_PATH)
 
 RUN_RANDOM_PARALLEL = YANG_SETTINGS["run_random_parallel"]
 RANDOM_SEED = YANG_SETTINGS["random_seed"]
-WATER_EXPERIMENT = YANG_SETTINGS["water_experiment"]
+WATER_EXPERIMENT = RUN_BATCH_CONFIG["batch"]["water_experiment"]
 
 
 def _env_flag(name: str, default: bool) -> bool:

@@ -119,7 +119,7 @@ else:
     _SELECT_MIN_PEAK_CLARITY = None
 
 # Steps that should be added for water experiment 
-WATER_EXPERIMENT = NEW_SETTINGS["water_experiment"]
+WATER_EXPERIMENT = RUN_BATCH_CONFIG["batch"]["water_experiment"]
 # Water experiment: raw-signal temperature threshold (in the recording's native unit,
 # centi-Kelvin for the thermal cameras, e.g. 29150 == 291.50 K). When WATER_EXPERIMENT is
 # True, every frame whose SELECTED sub-ROI RAW mean signal is >= this value has its

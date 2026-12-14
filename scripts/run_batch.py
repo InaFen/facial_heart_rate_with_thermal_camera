@@ -206,6 +206,7 @@ def build_row_config(
 	manual_roi_split_enabled: bool = False,
 	manual_roi_subroi_grid: list[int] | None = None,
 	manual_roi_selection_colormap: bool = True,
+	overwrite_existing_files: bool = True,
 	overwrite_manual_roi_masks: bool = False,
 ) -> Path:
 	recording_path = Path(row["recording_path"])
@@ -235,6 +236,10 @@ def build_row_config(
 	config["processing"]["fps"] = fps
 	config["processing"]["roi_name"] = roi_name
 	config["processing"]["used_rois"] = used_rois
+	config["processing"]["overwrite_existing_files"] = overwrite_existing_files
+	ema_settings = RUN_BATCH_CONFIG["roi_processing"]["ema"]
+	config["processing"]["use_ema"] = ema_settings["use_ema"]
+	config["processing"]["ema_alpha"] = ema_settings["ema_alpha"]
 
 	config["timing"]["time_first_frame_signal"] = offset_ground_truth
 	config["timing"]["time_first_frame_ecg"] = 0.0
@@ -492,6 +497,7 @@ def run_combination(
 	manual_roi_subroi_grid: list[int],
 	manual_roi_selection_colormap: bool,
 	manual_roi_backend: str,
+	overwrite_existing_files: bool = True,
 	overwrite_manual_roi_masks: bool = False,
 	run_for_visualization: bool = False,
 ) -> tuple[list[tuple[str, str, str]], list[str], int]:
@@ -576,6 +582,15 @@ def run_combination(
 	else:
 		template_config = deepcopy(cfg["template_config_data"])
 
+	if pipeline == "new":
+		camera_filter_settings = RUN_BATCH_CONFIG["new_approach"]["filter_settings_by_camera"][camera]
+		processing = template_config.setdefault("processing", {})
+		# The shared Config loader requires these fields; derive them from the
+		# same per-camera settings that the new pipeline uses for filtering.
+		processing["bandpass_lowcut"] = camera_filter_settings["lowcut_bandpass"]
+		processing["bandpass_highcut"] = camera_filter_settings["highcut_bandpass"]
+		processing["bandpass_order"] = camera_filter_settings["order_bandpass"]
+
 	# Get the rows for the selected area from CSV (temple for manual ROI, else face)
 	face_rows = iter_face_rows(csv_path, area=area_filter)
 	# Optional per-individual filter (e.g. only "paulo"); None keeps all individuals.
@@ -639,6 +654,7 @@ def run_combination(
 				manual_roi_split_enabled=manual_roi_split_enabled,
 				manual_roi_subroi_grid=manual_roi_subroi_grid,
 				manual_roi_selection_colormap=manual_roi_selection_colormap,
+				overwrite_existing_files=overwrite_existing_files,
 				overwrite_manual_roi_masks=overwrite_manual_roi_masks,
 			)
 			print(f"[{index}/{len(face_rows)}] Running {run_name}")
@@ -683,6 +699,7 @@ def main() -> int:
 	limit_rows = batch_config["limit_rows"]
 	dry_run = batch_config["dry_run"]
 	save_plots = batch_config["save_plots"]
+	overwrite_existing_files = batch_config["overwrite_existing_files"]
 	manual_roi_mode = batch_config["manual_roi_mode"]
 	manual_roi_split_enabled = batch_config["manual_roi_split_enabled"]
 	manual_roi_subroi_grid = batch_config["manual_roi_subroi_grid"]
@@ -771,6 +788,7 @@ def main() -> int:
 			manual_roi_subroi_grid=manual_roi_subroi_grid,
 			manual_roi_selection_colormap=manual_roi_selection_colormap,
 			manual_roi_backend=manual_roi_backend,
+			overwrite_existing_files=overwrite_existing_files,
 			overwrite_manual_roi_masks=overwrite_manual_roi_masks,
 			run_for_visualization=run_for_visualization,
 		)
