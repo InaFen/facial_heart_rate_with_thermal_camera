@@ -571,7 +571,6 @@
           "description": "Nair-specific algorithm and output settings.",
           "additionalProperties": false,
           "required": [
-            "apply_dlib_landmark_detection",
             "stft_window_size",
             "stft_overlap",
             "smoothness_penalty",
@@ -580,10 +579,6 @@
             "subroi_grid_rows_by_roi"
           ],
           "properties": {
-            "apply_dlib_landmark_detection": {
-              "type": "boolean",
-              "description": "Use Dlib facial landmarks when defining the ROI."
-            },
             "stft_window_size": {
               "type": "integer",
               "minimum": 1,

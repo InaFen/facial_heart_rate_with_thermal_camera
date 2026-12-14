@@ -107,7 +107,6 @@ pipelines:
         bandpass_highcut: 4.0
         bandpass_order: 5
     settings:
-      apply_dlib_landmark_detection: true
       stft_window_size: 64
       stft_overlap: 56
       smoothness_penalty: 0.1
@@ -138,8 +137,10 @@ known_individuals:
   - julian
   - paulo
 
-
+#------------------------------------------------------------
 # Settings that most likely don't have to be changed 
+#------------------------------------------------------------
+# Details for ROI detection ------------------------------
 roi_processing:
   ema:
     use_ema: true

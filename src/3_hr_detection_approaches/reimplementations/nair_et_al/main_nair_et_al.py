@@ -73,7 +73,7 @@ def _env_flag(name: str, default: bool) -> bool:
 # (1 when the roi name contains "dlib").
 APPLY_DLIB_LANDMARK_DETECTION = _env_flag(
     "NAIR_APPLY_DLIB_LANDMARK_DETECTION",
-    NAIR_SETTINGS["apply_dlib_landmark_detection"],
+    False,
 )
 STFT_WINDOW_SIZE = NAIR_SETTINGS["stft_window_size"]
 STFT_OVERLAP = NAIR_SETTINGS["stft_overlap"]
