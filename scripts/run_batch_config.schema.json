@@ -14,8 +14,6 @@
     "new_approach",
     "known_individuals",
     "camera_fps",
-    "default_camera_by_pipeline",
-    "default_roi_name_by_pipeline",
     "batch"
   ],
   "properties": {
@@ -112,7 +110,7 @@
           "properties": {
             "trigger_landmarks": {
               "type": "array",
-              "description": "Face-landmark indices that indicate the ROI reaches the top of the forehead.",
+              "description": "Face-landmark indices that indicate the ROI reaches the top of the forehead. Top forehead landmarks (left side: 103/67/109, center: 10, right side: 338/297/332). If a chosen ROI contains ANY of these it reaches the top of the forehead and is eligible for upward extension towards the hairline.",
               "items": { "type": "integer", "minimum": 0 },
               "minItems": 1,
               "uniqueItems": true
@@ -124,12 +122,12 @@
             },
             "max_extend_pixels": {
               "type": "integer",
-              "description": "Maximum number of pixels to extend the mask toward the hairline.",
+              "description": "Maximum number of pixels to extend the mask toward the hairline. ",
               "minimum": 0
             },
             "roi_names": {
               "type": "array",
-              "description": "ROI names eligible for forehead extension.",
+              "description": "ROI names eligible for forehead extension.ROI names for which the upward forehead extension is activated. Each ROI is expanded independently using only its own mask, so using e.g. only right_forehead expands just the right forehead, not the whole forehead.",
               "items": { "type": "string", "minLength": 1 },
               "minItems": 1,
               "uniqueItems": true
@@ -139,7 +137,7 @@
       }
     },
     "track_face_settings_by_camera": {
-      "description": "Face-tracker tuning for each thermal camera.",
+      "description": "Face-tracker tuning for each thermal camera. Concerning the Yang et al. ROI tracker.",
       "type": "object",
       "additionalProperties": false,
       "required": ["lepton", "vario", "mwir"],
@@ -161,7 +159,7 @@
       }
     },
     "yang_vario_individual_overrides": {
-      "description": "Optional Yang Vario tracker overrides keyed by a case-insensitive participant-name substring.",
+      "description": "Special cases: Optional Yang et al. ROI tracker vor vario camera settings: overrides keyed by a case-insensitive participant-name substring.",
       "type": "object",
       "propertyNames": { "type": "string", "minLength": 1 },
       "additionalProperties": {
@@ -186,17 +184,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "filter_settings_by_camera_standard",
         "filter_settings_by_camera",
         "subroi_grid_rows_by_roi"
       ],
       "properties": {
-        "filter_settings_by_camera_standard": {
-          "description": "Alternative filter settings retained for reference and local tuning.",
-          "$ref": "#/$defs/filterSettingsByCamera"
-        },
         "filter_settings_by_camera": {
-          "description": "Active Gaussian and band-pass filter settings for each camera.",
+          "description": "Filter settings based on camera-specific hardware noise analysis. According to Laptian et al., the Butterworth bandpass range should be set to 0.1 Hz - 10 Hz, order 2, to keep phase distortion at a minimum, allowing an accurate peak-to-peak HR detection. Follow the recommendation as closely as the individual camera’s temporal noise allows. Set the individual camera’s Gaussian kernel size as a trade-off between the camera’s spatial noise and the camera’s resolution",
           "$ref": "#/$defs/filterSettingsByCamera"
         },
         "subroi_grid_rows_by_roi": {
@@ -220,28 +213,6 @@
         "mwir": { "type": "number", "exclusiveMinimum": 0, "description": "MWIR frame rate in frames per second." },
         "vario": { "type": "number", "exclusiveMinimum": 0, "description": "Vario frame rate in frames per second." },
         "lepton": { "type": "number", "exclusiveMinimum": 0, "description": "Lepton frame rate in frames per second." }
-      }
-    },
-    "default_camera_by_pipeline": {
-      "description": "Camera selected when batch.cameras is null.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["yang", "nair", "new"],
-      "properties": {
-        "yang": { "$ref": "#/$defs/camera" },
-        "nair": { "$ref": "#/$defs/camera" },
-        "new": { "$ref": "#/$defs/camera" }
-      }
-    },
-    "default_roi_name_by_pipeline": {
-      "description": "ROI configuration name selected when a batch ROI configuration does not specify one.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["yang", "nair", "new"],
-      "properties": {
-        "yang": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for Yang." },
-        "nair": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for Nair." },
-        "new": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for the new pipeline." }
       }
     },
     "batch": {
@@ -278,9 +249,8 @@
           ]
         },
         "cameras": {
-          "description": "Camera(s) to process. Null selects the configured default for each pipeline.",
-          "anyOf": [
-            { "type": "null" },
+          "description": "Camera(s) to process. Specify one or more explicitly: lepton, vario, mwir.",
+          "oneOf": [
             { "$ref": "#/$defs/camera" },
             {
               "type": "array",
@@ -303,7 +273,7 @@
           ]
         },
         "roi_configs": {
-          "description": "ROI run(s). Each entry sets the output/configuration name and the ROI names used for extraction.",
+          "description": "ROI run(s). Each entry sets the output/configuration name and the ROI names used for extraction. It can either be ROIs as defined in scripts/roi_landmarks_options.yaml, and uses novel ROI pipeline (recommended), or roi_name = tracker (uses Yang et al. tracker), roi_name = dlib (uses Nair et al. dlib pipeline), or if ROI names contains manual, enables manual ROI drawing. If contains manual & front_view, is applied only to front view recordings, else temple recordings. If manual ROI, tracker or dlib is used, used_rois value is ignored, for now just set e.g. to [forehead], will be ignored. ",
           "oneOf": [
             { "$ref": "#/$defs/roiConfig" },
             {
@@ -464,36 +434,31 @@
         "gaussian_kernel_size": {
           "type": "integer",
           "minimum": 1,
-          "description": "Spatial Gaussian smoothing kernel size in pixels."
+          "description": "Spatial Gaussian smoothing kernel size in pixels. Set the individual camera’s Gaussian kernel size as a trade-off between the camera’s spatial noise and the camera’s resolution."
         },
         "lowcut_bandpass": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Lower band-pass cutoff frequency in Hz."
+          "description": "Lower band-pass cutoff frequency in Hz. According to Laptian et al., the Butterworth bandpass range should be set to 0.1 Hz - 10 Hz, order 2, to keep phase distortion at a minimum, allowing an accurate peak-to-peak HR detection. Follow the recommendation as closely as the individual camera’s temporal noise allows."
         },
         "highcut_bandpass": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Upper band-pass cutoff frequency in Hz; must exceed the low cutoff."
+          "description": "Upper band-pass cutoff frequency in Hz; must exceed the low cutoff. According to Laptian et al., the Butterworth bandpass range should be set to 0.1 Hz - 10 Hz, order 2, to keep phase distortion at a minimum, allowing an accurate peak-to-peak HR detection. Follow the recommendation as closely as the individual camera’s temporal noise allows."
         },
         "order_bandpass": {
           "type": "integer",
           "minimum": 1,
-          "description": "Order of the band-pass filter."
+          "description": "Order of the band-pass filter. According to Laptian et al., the Butterworth bandpass range should be set to 0.1 Hz - 10 Hz, order 2, to keep phase distortion at a minimum, allowing an accurate peak-to-peak HR detection. Follow the recommendation as closely as the individual camera’s temporal noise allows."
         }
       }
     },
     "pipelineTemplate": {
       "type": "object",
-      "description": "Base per-recording config. Its paths and timing objects stay empty because the batch runner generates those values.",
+      "description": "Base per-recording config. The batch runner generates recording-specific paths and timing values.",
       "additionalProperties": false,
-      "required": ["paths", "processing", "timing"],
+      "required": ["processing"],
       "properties": {
-        "paths": {
-          "type": "object",
-          "description": "Leave empty in this template. The batch runner inserts the input and output paths for each recording.",
-          "additionalProperties": false
-        },
         "processing": {
           "type": "object",
           "additionalProperties": false,
@@ -541,11 +506,6 @@
               "description": "EMA smoothing factor from 0 to 1; used when use_ema is true."
             }
           }
-        },
-        "timing": {
-          "type": "object",
-          "description": "Leave empty in this template. The batch runner fills timing and frame-range values for each recording.",
-          "additionalProperties": false
         }
       }
     },

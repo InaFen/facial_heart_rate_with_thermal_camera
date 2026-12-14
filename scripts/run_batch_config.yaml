@@ -2,10 +2,87 @@
 # User-editable batch choices and pipeline tuning. Runner entry points and
 # environment-variable names are defined in run_batch.py.
 # Per-pipeline templates and tuning; select which pipelines to run under batch.
+# Install YAML extension by Red Hat to benefit from schema (see description when hovering over keys).
+batch:
+  # Main settings for the batch run 
+  pipelines:
+    - nair
+  cameras:
+    - lepton
+  individuals:
+    - ina
+  # ROIs that should be applied
+  roi_configs:
+    - roi_name: forehead
+      used_rois: [forehead]
+    - roi_name: whole_face
+      used_rois: [whole_face]
+    - roi_name: manual_roi_selection_front_view
+      used_rois: [placeholder]
+  # Manual ROI settings (applies when roi_name contains "manual")
+  manual_roi_mode: rectangle
+  manual_roi_split_enabled: false
+  manual_roi_subroi_grid: [3, 3]
+  manual_roi_selection_colormap: true
+  manual_roi_backend: browser
+  overwrite_manual_roi_masks: false
+  # Special batch settings for debugging and visualization
+  limit_rows: null
+  dry_run: false
+  save_plots: true
+  run_for_visualization: false
+
+paths:
+  # Input paths
+  experiments_info_dir: scripts/recordings_information
+  # Output paths
+  manual_roi_mask_cache_dir: saved_results_temp/manual_roi_masks
+  batch_reports_dir: saved_results_temp/batch_reports
+  batch_output_dir: saved_results_temp
+  nair_default_plots_dir: saved_results_temp/nair_et_al/plots
+  nair_results_dir: saved_results_temp/nair_et_al/results
+  yang_default_plots_dir: saved_results_temp/yang_et_al/plots
+  yang_results_dir: saved_results_temp/yang_et_al/results
+  new_default_output_dir: saved_results_temp/new_approach
+
+camera_fps:
+  mwir: 100.0
+  vario: 25.0
+  lepton: 8.76
+  
+# Camera specific filter settings based on specific camera's hardware noise
+# Change according to findings in your camera's hardware noise analysis 
+new_approach:
+  filter_settings_by_camera:
+    lepton:
+      gaussian_kernel_size: 3
+      lowcut_bandpass: 0.85
+      highcut_bandpass: 4.3
+      order_bandpass: 2
+    vario:
+      gaussian_kernel_size: 5
+      lowcut_bandpass: 0.92
+      highcut_bandpass: 10.0
+      order_bandpass: 2
+    mwir:
+      gaussian_kernel_size: 9
+      lowcut_bandpass: 0.86
+      highcut_bandpass: 10.0
+      order_bandpass: 2
+  subroi_grid_rows_by_roi:
+    forehead: 6
+    left_forehead: 4
+    right_forehead: 4
+    glabella: 3
+    manual_rectangle: 2
+    manual_rectangle_front_view: 8
+    manual_rectangle_temp: 1
+    manual_rectangle_forehead: 2
+    nostrils: 1
+    
 pipelines:
   yang:
     template_config_data:
-      paths: {}
       processing:
         overwrite_existing_files: true
         plot_steps: false
@@ -14,7 +91,6 @@ pipelines:
         bandpass_order: 2
         use_ema: true
         ema_alpha: 0.15
-      timing: {}
     settings:
       run_random_parallel: false
       random_seed: 42
@@ -30,7 +106,6 @@ pipelines:
         roi_signal_water: 2
   nair:
     template_config_data:
-      paths: {}
       processing:
         overwrite_existing_files: true
         plot_steps: true
@@ -39,7 +114,6 @@ pipelines:
         bandpass_order: 5
         use_ema: true
         ema_alpha: 0.15
-      timing: {}
     settings:
       apply_dlib_landmark_detection: true
       stft_window_size: 64
@@ -59,7 +133,6 @@ pipelines:
         roi_signal_water: 2
   new:
     template_config_data:
-      paths: {}
       processing:
         overwrite_existing_files: true
         plot_steps: true
@@ -68,7 +141,6 @@ pipelines:
         bandpass_order: 2
         use_ema: true
         ema_alpha: 0.15
-      timing: {}
     settings:
       gaussian_sigma: null
       subroi_grid_rows: 2
@@ -80,31 +152,15 @@ pipelines:
       water_experiment: false
       water_experiment_raw_threshold: 29175
 
-# Paths are relative to the repository root.
-paths:
-  manual_roi_mask_cache_dir: saved_results_temp/manual_roi_masks
-  batch_reports_dir: saved_results_temp/batch_reports
-  experiments_info_dir: scripts/recordings_information
-  batch_output_dir: saved_results_temp
-  nair_default_plots_dir: saved_results_temp/nair_et_al/plots
-  nair_results_dir: saved_results_temp/nair_et_al/results
-  yang_default_plots_dir: saved_results_temp/yang_et_al/plots
-  yang_results_dir: saved_results_temp/yang_et_al/results
-  new_default_output_dir: saved_results_temp/new_approach
-
+# Settings that most likely don't have to be changed 
 roi_processing:
   forehead_extension:
-    # Top forehead landmarks (left side: 103/67/109, center: 10, right side: 338/297/332).
-    # If a chosen ROI contains ANY of these it reaches the top of the forehead and is
-    # eligible for upward extension towards the hairline.
     trigger_landmarks: [103, 67, 109, 10, 338, 297, 332]
-    temperature_tolerance_pct: 0.05  # Allow 5% deviation from mean
-    max_extend_pixels: 100  # Max pixels to extend upward
-    # ROI names for which the upward forehead extension is activated. Each ROI is
-    # expanded independently using only its own mask, so using e.g. only
-    # "right_forehead" expands just the right forehead, not the whole forehead.
+    temperature_tolerance_pct: 0.05
+    max_extend_pixels: 100  
     roi_names: [forehead, left_forehead, right_forehead]
 
+# Yang et al. tracker settings ------------------------------
 track_face_settings_by_camera:
   lepton:
     block_size: 21
@@ -125,13 +181,11 @@ track_face_settings_by_camera:
     use_rescaling: true
     width_scale: 1.0
 
-# Lepton thresholds are in centi-Kelvin.
 yang_tracker_threshold_by_camera:
   lepton: 30500
   vario: 30
   mwir: 30
 
-# Keyed by a case-insensitive substring of the participant name.
 yang_vario_individual_overrides:
   ina:
     adapt_center: 0.3
@@ -140,116 +194,9 @@ yang_vario_individual_overrides:
   paulo:
     threshold: 29.5
 
-new_approach:
-  # Alternative standard values, retained for convenient local tuning.
-  filter_settings_by_camera_standard:
-    lepton:
-      gaussian_kernel_size: 3
-      lowcut_bandpass: 0.85
-      highcut_bandpass: 4.3
-      order_bandpass: 2
-    vario:
-      gaussian_kernel_size: 5
-      lowcut_bandpass: 0.92
-      highcut_bandpass: 10.0
-      order_bandpass: 2
-    mwir:
-      gaussian_kernel_size: 9
-      lowcut_bandpass: 0.86
-      highcut_bandpass: 10.0
-      order_bandpass: 2
-  filter_settings_by_camera:
-    lepton:
-      gaussian_kernel_size: 3
-      lowcut_bandpass: 0.667
-      highcut_bandpass: 1.667
-      order_bandpass: 2
-    vario:
-      gaussian_kernel_size: 5
-      lowcut_bandpass: 0.667
-      highcut_bandpass: 1.667
-      order_bandpass: 2
-    mwir:
-      gaussian_kernel_size: 9
-      lowcut_bandpass: 0.667
-      highcut_bandpass: 1.667
-      order_bandpass: 2
-  subroi_grid_rows_by_roi:
-    forehead: 6
-    left_forehead: 4
-    right_forehead: 4
-    glabella: 3
-    manual_rectangle: 2
-    manual_rectangle_front_view: 8
-    manual_rectangle_temp: 1
-    manual_rectangle_forehead: 2
-    nostrils: 1
+
 
 known_individuals:
   - ina
   - julian
   - paulo
-
-camera_fps:
-  mwir: 100.0
-  vario: 25.0
-  lepton: 8.76
-
-default_camera_by_pipeline:
-  yang: lepton
-  nair: vario
-  new: lepton
-
-default_roi_name_by_pipeline:
-  yang: tracker_landmark_threshold_30_c
-  nair: dlib
-  new: tracker_landmark_threshold_30_c
-
-# Edit batch to select what to run.
-batch:
-  # Pipelines: yang, nair, new. A single string is also accepted.
-  pipelines:
-    - nair
-  # Cameras: lepton, vario, mwir; null selects the pipeline default.
-  cameras:
-    - lepton
-  # Empty or null processes everyone; names match the CSV person column.
-  individuals:
-    - ina
-  # Each ROI config pairs a roi_name with its used_rois list.
-  roi_configs:
-    # - roi_name: tracker
-    #   used_rois: [forehead]
-    # - roi_name: dlib
-    #   used_rois: [forehead]
-    - roi_name: forehead
-      used_rois: [forehead]
-    # - roi_name: glabella
-    #   used_rois: [glabella]
-    # - roi_name: left_forehead
-    #   used_rois: [left_forehead]
-    # - roi_name: right_forehead
-    #   used_rois: [right_forehead]
-    - roi_name: whole_face
-      used_rois: [whole_face]
-    #- roi_name: manual_rectangle
-    #  used_rois: [forehead]
-    #- roi_name: manual_rectangle_forehead
-    #  used_rois: [forehead]
-    #- roi_name: manual_rectangle_front_view
-    #  used_rois: [forehead]
-  # null processes all rows. Set dry_run to preview selected recordings.
-  limit_rows: null
-  dry_run: false
-  save_plots: true
-  # Manual ROI options apply when roi_name contains "manual".
-  manual_roi_mode: rectangle
-  manual_roi_split_enabled: false
-  manual_roi_subroi_grid: [3, 3]
-  manual_roi_selection_colormap: true
-  manual_roi_backend: browser
-  # Masks are reused across pipelines and runs by default. When true, redraw once
-  # per recording/ROI/mode this batch and replace the shared cached mask.
-  overwrite_manual_roi_masks: false
-  # Visualization runs use a separate output tree and skip CSV metrics aggregation.
-  run_for_visualization: false

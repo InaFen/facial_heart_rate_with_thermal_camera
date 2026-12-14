@@ -518,11 +518,10 @@ def run_combination(
 	plots_env_var = runner_cfg["plots_env_var"]
 	output_subdir = runner_cfg["output_subdir"]
 
-	# Set defaults based on pipeline if not provided
 	if camera is None:
-		camera = RUN_BATCH_CONFIG["default_camera_by_pipeline"][pipeline]
+		raise ValueError("A camera must be specified in batch.cameras.")
 	if roi_name is None:
-		roi_name = RUN_BATCH_CONFIG["default_roi_name_by_pipeline"][pipeline]
+		raise ValueError("Each batch.roi_configs entry must specify roi_name.")
 	combo_label = f"{pipeline}/{camera}/{roi_name}"
 
 	fps = get_fps_for_camera(camera)
@@ -699,7 +698,9 @@ def main() -> int:
 	# Allow single values instead of lists for convenience.
 	if isinstance(pipelines, str):
 		pipelines = [pipelines]
-	if isinstance(cameras, str) or cameras is None:
+	if cameras is None:
+		raise ValueError("batch.cameras must specify at least one camera.")
+	if isinstance(cameras, str):
 		cameras = [cameras]
 	if isinstance(roi_configs, dict):
 		roi_configs = [roi_configs]
