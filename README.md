@@ -12,11 +12,11 @@ It includes every step needed for this investigation:
 ## Workflow
 
 ### 1. Data acquisition
-To record with a Lepton 3.5, please follow the described steps here: 
-`src/video_processing_methods/README.md`  
-This pipeline makes sure that the timestamps of the recorded frames are from the internal Lepton clock instead of the computer, avoiding any misalignment.
+For Lepton 3.5 capture and extraction, follow the
+[Lepton workflow](src/1_thermal_data_capture_and_extraction/lepton_3_5_capture_and_extraction_steps/README.md).
 
-Please also check out `src/cameras_pipelines` as it includes the pre-processing steps to get the recording data in the right format for several cameras.
+The [thermal data capture and extraction overview](src/1_thermal_data_capture_and_extraction/README.md)
+also links to the VarioCam and ImageIR workflows.
 
 ### 2. ROI and heart rate detection
 This repo has the following three heart rate detection approaches, all run the ROI detection automatically as part of their pipeline:
@@ -40,18 +40,29 @@ Overview of own approach:
 > Heart Rate Estimation During Sleep in Thermal Video. IEEE Internet Things J.
 > 2022;9(17). doi:10.1109/JIOT.2022.3150147.
 
-Please run all three approaches with: `scripts/run_batch.py`
+Run the approaches with [scripts/run_batch.py](scripts/run_batch.py), configured
+through [scripts/run_batch_config.yaml](scripts/run_batch_config.yaml).
+
+Before running the new approach, perform and review its
+[camera hardware noise analysis](src/3_hr_detection_approaches/new_approach/1_camera_hardware_noise_analysis/noise_analysis.py).
+See the [new approach README](src/3_hr_detection_approaches/new_approach/README.md)
+for the required order and configuration details.
+
+See the [heart-rate approaches overview](src/3_hr_detection_approaches/README.md)
+and the individual approach READMEs for more information.
 
 ### 3. ECG ground-truth extraction and alignment
 
-Please see `src/ground_truth_methods/README_ground_truth.md` to see which pipeline to run, depending on which input format your ECG file has.
+See the [ground-truth preprocessing README](src/2_ground_truth_preprocessing/README.md)
+for instructions on preparing and reviewing ECG ground-truth signals.
 
 ### 4. Evaluation
 
-Please run `src/metrics/metric_pipeline.py`.  
-See `src/metrics/README.md` for more information.
+Run [metric_pipeline.py](src/4_evaluation_of_hr_detection/1_apply_metrics/metric_pipeline.py)
+to compare predictions with ground truth. See its
+[README](src/4_evaluation_of_hr_detection/1_apply_metrics/README.md) for details.
 
 
 ## Requirements
 
-See `requirements.txt`
+See [requirements.txt](requirements.txt).
