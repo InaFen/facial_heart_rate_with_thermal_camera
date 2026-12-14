@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Unified batch runner for Yang et al. and Nair et al. pipelines.
+"""Unified batch runner for HR detection approaches.
 
 This script reads an experiments CSV, keeps only rows with `area == face`,
 prepares a per-row temporary configuration, converts `.npy` recordings
 into the frame/video layout expected by the pipeline, and launches the
-main script once per row. The pipeline can be selected via --pipeline argument.
+main script once per row. Configure the pipelines and run selection in
+``run_batch_config.yaml``.
 
 Usage:
-	python run_batch.py --pipeline yang [--camera lepton] [--dry-run] [--limit 5]
-	python run_batch.py --pipeline nair [--camera vario] [--dry-run]
+	python scripts/run_batch.py
 """
 
 from __future__ import annotations
@@ -29,6 +29,29 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 with (Path(__file__).with_name("run_batch_config.yaml")).open("r", encoding="utf-8") as handle:
 	RUN_BATCH_CONFIG = yaml.safe_load(handle)
+
+# Pipeline entry points and environment-variable names are runner implementation
+# details, so keep them out of the user-editable YAML.
+PIPELINE_RUNNER_CONFIG: dict[str, dict[str, str]] = {
+	"yang": {
+		"main_script": "src/3_hr_detection_approaches/reimplementations/yang_et_al/main_yang_et_al.py",
+		"config_env_var": "YANG_CONFIG_PATH",
+		"plots_env_var": "YANG_PLOTS_SAVE_DIR",
+		"output_subdir": "yang_et_al",
+	},
+	"nair": {
+		"main_script": "src/3_hr_detection_approaches/reimplementations/nair_et_al/main_nair_et_al.py",
+		"config_env_var": "NAIR_CONFIG_PATH",
+		"plots_env_var": "NAIR_PLOTS_SAVE_DIR",
+		"output_subdir": "nair_et_al",
+	},
+	"new": {
+		"main_script": "src/3_hr_detection_approaches/new_approach/2_hr_detection_based_on_camera_hardware_noise/main_new_approach.py",
+		"config_env_var": "NEW_APPROACH_CONFIG_PATH",
+		"plots_env_var": "NEW_APPROACH_PLOTS_SAVE_DIR",
+		"output_subdir": "new_approach",
+	},
+}
 
 
 def project_path(relative_path: str) -> Path:
@@ -183,7 +206,6 @@ def build_row_config(
 	manual_roi_split_enabled: bool = False,
 	manual_roi_subroi_grid: list[int] | None = None,
 	manual_roi_selection_colormap: bool = True,
-	reuse_manual_roi_masks: bool = True,
 	overwrite_manual_roi_masks: bool = False,
 ) -> Path:
 	recording_path = Path(row["recording_path"])
@@ -230,36 +252,26 @@ def build_row_config(
 		config["processing"]["manual_roi_modes"] = [manual_roi_mode]
 		config["processing"]["manual_roi_subroi_grid"] = list(manual_roi_subroi_grid or [3, 3])
 		config["processing"]["manual_roi_selection_colormap"] = bool(manual_roi_selection_colormap)
-		if reuse_manual_roi_masks:
-			# Share one drawn mask across all pipelines for this recording: save it to
-			# a pipeline-independent cache and, whenever it already exists (drawn by an
-			# earlier pipeline/run), load it so the interactive drawing is skipped.
-			shared_mask_path = shared_manual_roi_mask_path(camera, recording_path, roi_name, manual_roi_mode)
-			shared_mask_path.parent.mkdir(parents=True, exist_ok=True)
-			config["processing"]["manual_roi_mask_save_paths"] = [str(shared_mask_path)]
-			shared_mask_key = str(shared_mask_path)
-			# "overwrite" forces a fresh user-drawn ROI even when a cached mask already
-			# exists on disk -- but only ONCE per video this run: after the first
-			# pipeline redraws (overwriting the cache), the remaining pipelines reuse it
-			# via _MANUAL_ROI_MASKS_REDRAWN_THIS_RUN.
-			force_redraw = (
-				overwrite_manual_roi_masks
-				and shared_mask_key not in _MANUAL_ROI_MASKS_REDRAWN_THIS_RUN
-			)
-			if force_redraw:
-				config["processing"]["manual_roi_mask_load_paths"] = [None]
-				_MANUAL_ROI_MASKS_REDRAWN_THIS_RUN.add(shared_mask_key)
-				print(f"Overwrite: will redraw manual ROI and overwrite cache at: {shared_mask_path}")
-			elif shared_mask_path.exists():
-				config["processing"]["manual_roi_mask_load_paths"] = [shared_mask_key]
-				print(f"Reusing cached manual ROI mask (no re-draw): {shared_mask_path}")
-			else:
-				config["processing"]["manual_roi_mask_load_paths"] = [None]
-				print(f"Will draw manual ROI once and cache it at: {shared_mask_path}")
-		else:
-			# Per-run mask (previous behaviour): draw the ROI fresh for every run.
-			config["processing"]["manual_roi_mask_save_paths"] = [str(run_dir / f"manual_roi_mask_{sanitize_name(roi_name)}.npy")]
+		shared_mask_path = shared_manual_roi_mask_path(camera, recording_path, roi_name, manual_roi_mode)
+		shared_mask_path.parent.mkdir(parents=True, exist_ok=True)
+		config["processing"]["manual_roi_mask_save_paths"] = [str(shared_mask_path)]
+		shared_mask_key = str(shared_mask_path)
+		# Overwrite forces one fresh drawing per recording/ROI/mode in this batch.
+		# Later pipelines then reuse the refreshed shared cache.
+		force_redraw = (
+			overwrite_manual_roi_masks
+			and shared_mask_key not in _MANUAL_ROI_MASKS_REDRAWN_THIS_RUN
+		)
+		if force_redraw:
 			config["processing"]["manual_roi_mask_load_paths"] = [None]
+			_MANUAL_ROI_MASKS_REDRAWN_THIS_RUN.add(shared_mask_key)
+			print(f"Overwrite: will redraw manual ROI and overwrite cache at: {shared_mask_path}")
+		elif shared_mask_path.exists():
+			config["processing"]["manual_roi_mask_load_paths"] = [shared_mask_key]
+			print(f"Reusing cached manual ROI mask (no re-draw): {shared_mask_path}")
+		else:
+			config["processing"]["manual_roi_mask_load_paths"] = [None]
+			print(f"Will draw manual ROI once and cache it at: {shared_mask_path}")
 	else:
 		config["processing"]["manual_roi_enabled"] = False
 
@@ -480,7 +492,6 @@ def run_combination(
 	manual_roi_subroi_grid: list[int],
 	manual_roi_selection_colormap: bool,
 	manual_roi_backend: str,
-	reuse_manual_roi_masks: bool = True,
 	overwrite_manual_roi_masks: bool = False,
 	run_for_visualization: bool = False,
 ) -> tuple[list[tuple[str, str, str]], list[str], int]:
@@ -494,16 +505,18 @@ def run_combination(
 
 	# Get pipeline configuration
 	pipeline_config = RUN_BATCH_CONFIG["pipelines"]
-	if pipeline not in pipeline_config:
-		print(f"Error: Unknown pipeline {pipeline!r}. Supported: {', '.join(pipeline_config.keys())}")
+	if pipeline not in pipeline_config or pipeline not in PIPELINE_RUNNER_CONFIG:
+		supported_pipelines = ", ".join(PIPELINE_RUNNER_CONFIG)
+		print(f"Error: Unknown pipeline {pipeline!r}. Supported: {supported_pipelines}")
 		return ([(combo_label, f"unknown pipeline {pipeline!r}", "")], [], 0)
 
 	cfg = pipeline_config[pipeline]
+	runner_cfg = PIPELINE_RUNNER_CONFIG[pipeline]
 	template_config_path = project_path(cfg["template_config"]) if cfg.get("template_config") else None
-	main_script_path = project_path(cfg["main_script"])
-	config_env_var = cfg["config_env_var"]
-	plots_env_var = cfg["plots_env_var"]
-	output_subdir = cfg["output_subdir"]
+	main_script_path = project_path(runner_cfg["main_script"])
+	config_env_var = runner_cfg["config_env_var"]
+	plots_env_var = runner_cfg["plots_env_var"]
+	output_subdir = runner_cfg["output_subdir"]
 
 	# Set defaults based on pipeline if not provided
 	if camera is None:
@@ -627,7 +640,6 @@ def run_combination(
 				manual_roi_split_enabled=manual_roi_split_enabled,
 				manual_roi_subroi_grid=manual_roi_subroi_grid,
 				manual_roi_selection_colormap=manual_roi_selection_colormap,
-				reuse_manual_roi_masks=reuse_manual_roi_masks,
 				overwrite_manual_roi_masks=overwrite_manual_roi_masks,
 			)
 			print(f"[{index}/{len(face_rows)}] Running {run_name}")
@@ -677,7 +689,6 @@ def main() -> int:
 	manual_roi_subroi_grid = batch_config["manual_roi_subroi_grid"]
 	manual_roi_selection_colormap = batch_config["manual_roi_selection_colormap"]
 	manual_roi_backend = batch_config["manual_roi_backend"]
-	reuse_manual_roi_masks = batch_config["reuse_manual_roi_masks"]
 	overwrite_manual_roi_masks = batch_config["overwrite_manual_roi_masks"]
 	run_for_visualization = batch_config["run_for_visualization"]
 
@@ -759,7 +770,6 @@ def main() -> int:
 			manual_roi_subroi_grid=manual_roi_subroi_grid,
 			manual_roi_selection_colormap=manual_roi_selection_colormap,
 			manual_roi_backend=manual_roi_backend,
-			reuse_manual_roi_masks=reuse_manual_roi_masks,
 			overwrite_manual_roi_masks=overwrite_manual_roi_masks,
 			run_for_visualization=run_for_visualization,
 		)

@@ -1,0 +1,738 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Batch and pipeline configuration",
+  "description": "Settings for selecting recordings, configuring ROI processing, and tuning the heart-rate pipelines. The run_batch.py script owns fixed pipeline entry points and environment-variable names.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pipelines",
+    "paths",
+    "roi_processing",
+    "track_face_settings_by_camera",
+    "yang_tracker_threshold_by_camera",
+    "yang_vario_individual_overrides",
+    "new_approach",
+    "known_individuals",
+    "camera_fps",
+    "default_camera_by_pipeline",
+    "default_roi_name_by_pipeline",
+    "batch"
+  ],
+  "properties": {
+    "pipelines": {
+      "description": "Default processing configuration and algorithm settings for each supported pipeline. The selected pipelines for a run are set separately under batch.pipelines.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yang", "nair", "new"],
+      "properties": {
+        "yang": {
+          "$ref": "#/$defs/yangPipeline",
+          "description": "Default template and tuning settings for the Yang et al. pipeline."
+        },
+        "nair": {
+          "$ref": "#/$defs/nairPipeline",
+          "description": "Default template and tuning settings for the Nair et al. pipeline."
+        },
+        "new": {
+          "$ref": "#/$defs/newPipeline",
+          "description": "Default template and tuning settings for the new pipeline."
+        }
+      }
+    },
+    "paths": {
+      "description": "Repository-relative locations for generated data, reports, cached manual masks, and default pipeline outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manual_roi_mask_cache_dir",
+        "batch_reports_dir",
+        "experiments_info_dir",
+        "batch_output_dir",
+        "nair_default_plots_dir",
+        "nair_results_dir",
+        "yang_default_plots_dir",
+        "yang_results_dir",
+        "new_default_output_dir"
+      ],
+      "properties": {
+        "manual_roi_mask_cache_dir": {
+          "type": "string",
+          "description": "Folder for reusable manually drawn ROI masks."
+        },
+        "batch_reports_dir": {
+          "type": "string",
+          "description": "Folder where batch summary reports are written."
+        },
+        "experiments_info_dir": {
+          "type": "string",
+          "description": "Folder containing the per-camera experiments CSV files used to select recordings."
+        },
+        "batch_output_dir": {
+          "type": "string",
+          "description": "Root folder for per-recording batch outputs."
+        },
+        "nair_default_plots_dir": {
+          "type": "string",
+          "description": "Default plot output folder for the Nair pipeline."
+        },
+        "nair_results_dir": {
+          "type": "string",
+          "description": "Root folder for Nair pipeline result files."
+        },
+        "yang_default_plots_dir": {
+          "type": "string",
+          "description": "Default plot output folder for the Yang pipeline."
+        },
+        "yang_results_dir": {
+          "type": "string",
+          "description": "Root folder for Yang pipeline result files."
+        },
+        "new_default_output_dir": {
+          "type": "string",
+          "description": "Default output folder for the new pipeline."
+        }
+      }
+    },
+    "roi_processing": {
+      "description": "Shared ROI-processing behavior used by the detection and extraction pipelines.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forehead_extension"],
+      "properties": {
+        "forehead_extension": {
+          "type": "object",
+          "description": "Settings for extending selected forehead masks toward the hairline.",
+          "additionalProperties": false,
+          "required": [
+            "trigger_landmarks",
+            "temperature_tolerance_pct",
+            "max_extend_pixels",
+            "roi_names"
+          ],
+          "properties": {
+            "trigger_landmarks": {
+              "type": "array",
+              "description": "Face-landmark indices that indicate the ROI reaches the top of the forehead.",
+              "items": { "type": "integer", "minimum": 0 },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "temperature_tolerance_pct": {
+              "type": "number",
+              "description": "Allowed temperature deviation as a fraction (0.05 means 5%).",
+              "minimum": 0
+            },
+            "max_extend_pixels": {
+              "type": "integer",
+              "description": "Maximum number of pixels to extend the mask toward the hairline.",
+              "minimum": 0
+            },
+            "roi_names": {
+              "type": "array",
+              "description": "ROI names eligible for forehead extension.",
+              "items": { "type": "string", "minLength": 1 },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
+    "track_face_settings_by_camera": {
+      "description": "Face-tracker tuning for each thermal camera.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lepton", "vario", "mwir"],
+      "properties": {
+        "lepton": { "$ref": "#/$defs/trackFaceSettings" },
+        "vario": { "$ref": "#/$defs/trackFaceSettings" },
+        "mwir": { "$ref": "#/$defs/trackFaceSettings" }
+      }
+    },
+    "yang_tracker_threshold_by_camera": {
+      "description": "Yang tracker temperature threshold by camera, expressed in that camera's data units (Lepton uses centi-Kelvin).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lepton", "vario", "mwir"],
+      "properties": {
+        "lepton": { "type": "number", "description": "Lepton threshold in centi-Kelvin." },
+        "vario": { "type": "number", "description": "Vario threshold in the data's temperature units." },
+        "mwir": { "type": "number", "description": "MWIR threshold in the data's temperature units." }
+      }
+    },
+    "yang_vario_individual_overrides": {
+      "description": "Optional Yang Vario tracker overrides keyed by a case-insensitive participant-name substring.",
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1 },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Values in this entry override the matching Yang Vario defaults for that participant.",
+        "additionalProperties": false,
+        "properties": {
+          "adapt_center": {
+            "type": "number",
+            "description": "Override for the tracker's vertical center adaptation."
+          },
+          "threshold": {
+            "type": "number",
+            "description": "Override for the temperature threshold, in Vario data units."
+          }
+        },
+        "minProperties": 1
+      }
+    },
+    "new_approach": {
+      "description": "New-pipeline camera filters and ROI-specific sub-ROI grid sizes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filter_settings_by_camera_standard",
+        "filter_settings_by_camera",
+        "subroi_grid_rows_by_roi"
+      ],
+      "properties": {
+        "filter_settings_by_camera_standard": {
+          "description": "Alternative filter settings retained for reference and local tuning.",
+          "$ref": "#/$defs/filterSettingsByCamera"
+        },
+        "filter_settings_by_camera": {
+          "description": "Active Gaussian and band-pass filter settings for each camera.",
+          "$ref": "#/$defs/filterSettingsByCamera"
+        },
+        "subroi_grid_rows_by_roi": {
+          "$ref": "#/$defs/subroiGridRows",
+          "description": "Number of rows in each ROI's sub-ROI grid; the pipeline uses the configured value to form its grid."
+        }
+      }
+    },
+    "known_individuals": {
+      "type": "array",
+      "description": "Participant names accepted by the batch runner. Names are matched case-insensitively.",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "camera_fps": {
+      "description": "Nominal frame rate in frames per second for each camera. Used when building per-recording configurations.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mwir", "vario", "lepton"],
+      "properties": {
+        "mwir": { "type": "number", "exclusiveMinimum": 0, "description": "MWIR frame rate in frames per second." },
+        "vario": { "type": "number", "exclusiveMinimum": 0, "description": "Vario frame rate in frames per second." },
+        "lepton": { "type": "number", "exclusiveMinimum": 0, "description": "Lepton frame rate in frames per second." }
+      }
+    },
+    "default_camera_by_pipeline": {
+      "description": "Camera selected when batch.cameras is null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yang", "nair", "new"],
+      "properties": {
+        "yang": { "$ref": "#/$defs/camera" },
+        "nair": { "$ref": "#/$defs/camera" },
+        "new": { "$ref": "#/$defs/camera" }
+      }
+    },
+    "default_roi_name_by_pipeline": {
+      "description": "ROI configuration name selected when a batch ROI configuration does not specify one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yang", "nair", "new"],
+      "properties": {
+        "yang": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for Yang." },
+        "nair": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for Nair." },
+        "new": { "type": "string", "minLength": 1, "description": "Default ROI configuration name for the new pipeline." }
+      }
+    },
+    "batch": {
+      "description": "The run selection and runtime options to edit for a batch. This is the main section most users change between runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pipelines",
+        "cameras",
+        "individuals",
+        "roi_configs",
+        "limit_rows",
+        "dry_run",
+        "save_plots",
+        "manual_roi_mode",
+        "manual_roi_split_enabled",
+        "manual_roi_subroi_grid",
+        "manual_roi_selection_colormap",
+        "manual_roi_backend",
+        "overwrite_manual_roi_masks",
+        "run_for_visualization"
+      ],
+      "properties": {
+        "pipelines": {
+          "description": "Which pipeline(s) to run: yang, nair, and/or new.",
+          "oneOf": [
+            { "$ref": "#/$defs/pipelineName" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/pipelineName" },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "cameras": {
+          "description": "Camera(s) to process. Null selects the configured default for each pipeline.",
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/camera" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/camera" },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "individuals": {
+          "description": "Participant name(s) to process. Null or an empty list selects everyone; names match the person column in the experiments CSV.",
+          "anyOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 },
+            {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          ]
+        },
+        "roi_configs": {
+          "description": "ROI run(s). Each entry sets the output/configuration name and the ROI names used for extraction.",
+          "oneOf": [
+            { "$ref": "#/$defs/roiConfig" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/roiConfig" },
+              "minItems": 1
+            }
+          ]
+        },
+        "limit_rows": {
+          "description": "Maximum number of selected recordings per pipeline/camera/ROI combination. Null processes all matching recordings.",
+          "anyOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Preview selected recordings and run combinations without launching the heart-rate pipelines."
+        },
+        "save_plots": {
+          "type": "boolean",
+          "description": "Save pipeline plots for each recording."
+        },
+        "manual_roi_mode": {
+          "type": "string",
+          "enum": ["rectangle", "polygon", "point", "point_surrounding"],
+          "description": "Shape used when drawing a manual ROI."
+        },
+        "manual_roi_split_enabled": {
+          "type": "boolean",
+          "description": "Split a manually drawn ROI into a grid of sub-ROIs."
+        },
+        "manual_roi_subroi_grid": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "integer", "minimum": 1, "description": "Number of grid rows." },
+            { "type": "integer", "minimum": 1, "description": "Number of grid columns." }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Grid dimensions [rows, columns] used when splitting a manual ROI."
+        },
+        "manual_roi_selection_colormap": {
+          "type": "boolean",
+          "description": "Display manual ROI selection frames with a temperature colormap."
+        },
+        "manual_roi_backend": {
+          "type": "string",
+          "enum": ["auto", "browser", "cv2"],
+          "description": "Interface for drawing manual ROIs. Auto selects an interface based on display availability."
+        },
+        "overwrite_manual_roi_masks": {
+          "type": "boolean",
+          "description": "When true, ignore any saved manual mask, redraw once per recording/ROI/mode in this batch, and replace the shared cache. When false, reuse a saved mask if available and draw/cache one only if missing."
+        },
+        "run_for_visualization": {
+          "type": "boolean",
+          "description": "Write to the separate visualization output tree and skip normal CSV metrics aggregation."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "camera": {
+      "type": "string",
+      "description": "Camera identifier used in the recordings and configuration.",
+      "enum": ["lepton", "vario", "mwir"]
+    },
+    "pipelineName": {
+      "type": "string",
+      "description": "Short identifier of a supported pipeline.",
+      "enum": ["yang", "nair", "new"]
+    },
+    "roiConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roi_name", "used_rois"],
+      "properties": {
+        "roi_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name used to select the recording area and label this run's outputs."
+        },
+        "used_rois": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "description": "ROI names to extract in this run."
+        }
+      }
+    },
+    "subroiGridRows": {
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1 },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Number of sub-ROI grid rows for this ROI."
+      }
+    },
+    "trackFaceSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_size",
+        "adapt_center",
+        "adapt_center_horizontal",
+        "use_rescaling",
+        "width_scale"
+      ],
+      "properties": {
+        "block_size": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Tracker block size in pixels."
+        },
+        "adapt_center": {
+          "type": "number",
+          "description": "Vertical center-adaptation setting for the tracker."
+        },
+        "adapt_center_horizontal": {
+          "type": "number",
+          "description": "Horizontal center-adaptation setting for the tracker."
+        },
+        "use_rescaling": {
+          "type": "boolean",
+          "description": "Rescale frames for tracking."
+        },
+        "width_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Horizontal tracker-width multiplier; 1 keeps the standard width."
+        }
+      }
+    },
+    "filterSettingsByCamera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lepton", "vario", "mwir"],
+      "properties": {
+        "lepton": { "$ref": "#/$defs/filterSettings" },
+        "vario": { "$ref": "#/$defs/filterSettings" },
+        "mwir": { "$ref": "#/$defs/filterSettings" }
+      }
+    },
+    "filterSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gaussian_kernel_size",
+        "lowcut_bandpass",
+        "highcut_bandpass",
+        "order_bandpass"
+      ],
+      "properties": {
+        "gaussian_kernel_size": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Spatial Gaussian smoothing kernel size in pixels."
+        },
+        "lowcut_bandpass": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Lower band-pass cutoff frequency in Hz."
+        },
+        "highcut_bandpass": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Upper band-pass cutoff frequency in Hz; must exceed the low cutoff."
+        },
+        "order_bandpass": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Order of the band-pass filter."
+        }
+      }
+    },
+    "pipelineTemplate": {
+      "type": "object",
+      "description": "Base per-recording config. Its paths and timing objects stay empty because the batch runner generates those values.",
+      "additionalProperties": false,
+      "required": ["paths", "processing", "timing"],
+      "properties": {
+        "paths": {
+          "type": "object",
+          "description": "Leave empty in this template. The batch runner inserts the input and output paths for each recording.",
+          "additionalProperties": false
+        },
+        "processing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "overwrite_existing_files",
+            "plot_steps",
+            "bandpass_lowcut",
+            "bandpass_highcut",
+            "bandpass_order",
+            "use_ema",
+            "ema_alpha"
+          ],
+          "properties": {
+            "overwrite_existing_files": {
+              "type": "boolean",
+              "description": "Regenerate pipeline outputs that already exist."
+            },
+            "plot_steps": {
+              "type": "boolean",
+              "description": "Enable the pipeline's diagnostic plots."
+            },
+            "bandpass_lowcut": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Lower signal-filter cutoff frequency in Hz."
+            },
+            "bandpass_highcut": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Upper signal-filter cutoff frequency in Hz; must exceed the lower cutoff."
+            },
+            "bandpass_order": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Order of the signal band-pass filter."
+            },
+            "use_ema": {
+              "type": "boolean",
+              "description": "Apply exponential moving-average smoothing where supported."
+            },
+            "ema_alpha": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "EMA smoothing factor from 0 to 1; used when use_ema is true."
+            }
+          }
+        },
+        "timing": {
+          "type": "object",
+          "description": "Leave empty in this template. The batch runner fills timing and frame-range values for each recording.",
+          "additionalProperties": false
+        }
+      }
+    },
+    "yangPipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_config_data", "settings"],
+      "properties": {
+        "template_config_data": {
+          "$ref": "#/$defs/pipelineTemplate",
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Yang-specific algorithm and output settings.",
+          "additionalProperties": false,
+          "required": [
+            "run_random_parallel",
+            "random_seed",
+            "water_experiment",
+            "subroi_grid_rows_by_roi"
+          ],
+          "properties": {
+            "run_random_parallel": {
+              "type": "boolean",
+              "description": "Run the random-baseline comparison alongside the Yang pipeline."
+            },
+            "random_seed": {
+              "type": "integer",
+              "description": "Seed for reproducible random-baseline generation."
+            },
+            "water_experiment": {
+              "type": "boolean",
+              "description": "Enable water-experiment processing and outputs."
+            },
+            "subroi_grid_rows_by_roi": {
+              "$ref": "#/$defs/subroiGridRows",
+              "description": "Sub-ROI grid row count for each ROI."
+            }
+          }
+        }
+      }
+    },
+    "nairPipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_config_data", "settings"],
+      "properties": {
+        "template_config_data": {
+          "$ref": "#/$defs/pipelineTemplate",
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Nair-specific algorithm and output settings.",
+          "additionalProperties": false,
+          "required": [
+            "apply_dlib_landmark_detection",
+            "stft_window_size",
+            "stft_overlap",
+            "smoothness_penalty",
+            "normal_hr_freq",
+            "water_experiment",
+            "plot_dpi",
+            "subroi_grid_rows_by_roi"
+          ],
+          "properties": {
+            "apply_dlib_landmark_detection": {
+              "type": "boolean",
+              "description": "Use Dlib facial landmarks when defining the ROI."
+            },
+            "stft_window_size": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Short-time Fourier transform window size in samples."
+            },
+            "stft_overlap": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Number of overlapping samples between STFT windows; keep it below stft_window_size."
+            },
+            "smoothness_penalty": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Weight of the smoothness penalty used by the Nair signal-processing method."
+            },
+            "normal_hr_freq": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Reference heart-rate frequency in Hz used by the Nair method."
+            },
+            "water_experiment": {
+              "type": "boolean",
+              "description": "Enable water-experiment processing and outputs."
+            },
+            "plot_dpi": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Resolution in dots per inch for saved plots."
+            },
+            "subroi_grid_rows_by_roi": {
+              "$ref": "#/$defs/subroiGridRows",
+              "description": "Sub-ROI grid row count for each ROI."
+            }
+          }
+        }
+      }
+    },
+    "newPipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_config_data", "settings"],
+      "properties": {
+        "template_config_data": {
+          "$ref": "#/$defs/pipelineTemplate",
+          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing."
+        },
+        "settings": {
+          "type": "object",
+          "description": "New-pipeline algorithm and output settings.",
+          "additionalProperties": false,
+          "required": [
+            "gaussian_sigma",
+            "subroi_grid_rows",
+            "hr_band",
+            "consider_peak_clarity_in_selection",
+            "subroi_weight_band_power",
+            "subroi_weight_peak_clarity",
+            "subroi_min_peak_clarity",
+            "water_experiment",
+            "water_experiment_raw_threshold"
+          ],
+          "properties": {
+            "gaussian_sigma": {
+              "type": ["number", "null"],
+              "minimum": 0,
+              "description": "Gaussian smoothing sigma; null leaves sigma at the pipeline's default."
+            },
+            "subroi_grid_rows": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Default number of rows for the sub-ROI grid."
+            },
+            "hr_band": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "number", "exclusiveMinimum": 0, "description": "Lower heart-rate frequency in Hz." },
+                { "type": "number", "exclusiveMinimum": 0, "description": "Upper heart-rate frequency in Hz." }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Frequency range [low, high] in Hz used to identify heart-rate-band power."
+            },
+            "consider_peak_clarity_in_selection": {
+              "type": "boolean",
+              "description": "Include peak clarity, in addition to heart-rate-band power, when selecting a sub-ROI."
+            },
+            "subroi_weight_band_power": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Weight assigned to heart-rate-band power when peak-clarity scoring is enabled."
+            },
+            "subroi_weight_peak_clarity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Weight assigned to peak clarity when peak-clarity scoring is enabled. The two score weights should sum to 1."
+            },
+            "subroi_min_peak_clarity": {
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Optional minimum peak-clarity score for a candidate sub-ROI; null disables this gate."
+            },
+            "water_experiment": {
+              "type": "boolean",
+              "description": "Enable water-experiment timestamps and visualization."
+            },
+            "water_experiment_raw_threshold": {
+              "type": "number",
+              "description": "Raw selected-sub-ROI temperature threshold in the recording's native units (for example, centi-Kelvin for Lepton)."
+            }
+          }
+        }
+      }
+    }
+  }
+}

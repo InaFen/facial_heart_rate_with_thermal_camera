@@ -1,10 +1,9 @@
-# Paths are relative to the repository root.
+# yaml-language-server: $schema=./run_batch_config.schema.json
+# User-editable batch choices and pipeline tuning. Runner entry points and
+# environment-variable names are defined in run_batch.py.
+# Per-pipeline templates and tuning; select which pipelines to run under batch.
 pipelines:
   yang:
-    main_script: src/hr_detection_approaches/reimplementations/yang_et_al/main_yang_et_al.py
-    config_env_var: YANG_CONFIG_PATH
-    plots_env_var: YANG_PLOTS_SAVE_DIR
-    output_subdir: yang_et_al
     template_config_data:
       paths: {}
       processing:
@@ -30,10 +29,6 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   nair:
-    main_script: src/hr_detection_approaches/reimplementations/nair_et_al/main_nair_et_al.py
-    config_env_var: NAIR_CONFIG_PATH
-    plots_env_var: NAIR_PLOTS_SAVE_DIR
-    output_subdir: nair_et_al
     template_config_data:
       paths: {}
       processing:
@@ -63,10 +58,6 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   new:
-    main_script: src/3_hr_detection_approaches/new_approach/2_hr_detection_based_on_camera_hardware_noise/main_new_approach.py
-    config_env_var: NEW_APPROACH_CONFIG_PATH
-    plots_env_var: NEW_APPROACH_PLOTS_SAVE_DIR
-    output_subdir: new_approach
     template_config_data:
       paths: {}
       processing:
@@ -89,16 +80,17 @@ pipelines:
       water_experiment: false
       water_experiment_raw_threshold: 29175
 
+# Paths are relative to the repository root.
 paths:
-  manual_roi_mask_cache_dir: saved_results/manual_roi_masks
-  batch_reports_dir: saved_results/batch_reports
-  experiments_info_dir: experiments/experiments_info
+  manual_roi_mask_cache_dir: saved_results_temp/manual_roi_masks
+  batch_reports_dir: saved_results_temp/batch_reports
+  experiments_info_dir: scripts/recordings_information
   batch_output_dir: saved_results_temp
-  nair_default_plots_dir: saved_results/nair_et_al/plots
+  nair_default_plots_dir: saved_results_temp/nair_et_al/plots
   nair_results_dir: saved_results_temp/nair_et_al/results
-  yang_default_plots_dir: saved_results/yang_et_al/plots
-  yang_results_dir: saved_results/yang_et_al/results
-  new_default_output_dir: saved_results/new_approach
+  yang_default_plots_dir: saved_results_temp/yang_et_al/plots
+  yang_results_dir: saved_results_temp/yang_et_al/results
+  new_default_output_dir: saved_results_temp/new_approach
 
 roi_processing:
   forehead_extension:
@@ -240,12 +232,12 @@ batch:
     #   used_rois: [right_forehead]
     - roi_name: whole_face
       used_rois: [whole_face]
-    - roi_name: manual_rectangle
-      used_rois: [forehead]
-    - roi_name: manual_rectangle_forehead
-      used_rois: [forehead]
-    - roi_name: manual_rectangle_front_view
-      used_rois: [forehead]
+    #- roi_name: manual_rectangle
+    #  used_rois: [forehead]
+    #- roi_name: manual_rectangle_forehead
+    #  used_rois: [forehead]
+    #- roi_name: manual_rectangle_front_view
+    #  used_rois: [forehead]
   # null processes all rows. Set dry_run to preview selected recordings.
   limit_rows: null
   dry_run: false
@@ -256,8 +248,8 @@ batch:
   manual_roi_subroi_grid: [3, 3]
   manual_roi_selection_colormap: true
   manual_roi_backend: browser
-  # Reuse masks across pipelines/runs; overwrite forces one fresh drawing per video.
-  reuse_manual_roi_masks: true
+  # Masks are reused across pipelines and runs by default. When true, redraw once
+  # per recording/ROI/mode this batch and replace the shared cached mask.
   overwrite_manual_roi_masks: false
   # Visualization runs use a separate output tree and skip CSV metrics aggregation.
   run_for_visualization: false
