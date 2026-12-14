@@ -112,7 +112,7 @@ if not manual_roi_enabled:
     # ROI landmark definitions live in the shared file
     # `scripts/roi_landmarks_options.yaml` (merged with any inline
     # configs.roi_landmarks_options). Verify the requested ROIs resolve.
-    from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import (
+    from src.hr_detection_approaches.new_approach.utils.utils_roi import (
         get_roi_landmarks_options,
         select_roi_landmarks,
     )
