@@ -567,8 +567,17 @@ def run_combination(
 	if template_config_path is not None and not template_config_path.exists():
 		print(f"Error: Template config not found: {template_config_path}")
 		return ([(combo_label, f"template config not found: {template_config_path}", "")], [], 0)
-	if template_config_path is None and not isinstance(cfg.get("template_config_data"), dict):
+	template_config_data = cfg.get("template_config_data")
+	if (
+		template_config_path is None
+		and template_config_data is None
+		and pipeline != "new"
+	):
 		message = f"No template config path or inline template data configured for pipeline {pipeline!r}"
+		print(f"Error: {message}")
+		return ([(combo_label, message, "")], [], 0)
+	if template_config_data is not None and not isinstance(template_config_data, dict):
+		message = f"Inline template data for pipeline {pipeline!r} must be an object"
 		print(f"Error: {message}")
 		return ([(combo_label, message, "")], [], 0)
 	if not main_script_path.exists():
@@ -580,7 +589,7 @@ def run_combination(
 		with open(template_config_path, "r", encoding="utf-8") as handle:
 			template_config = yaml.safe_load(handle)
 	else:
-		template_config = deepcopy(cfg["template_config_data"])
+		template_config = deepcopy(template_config_data or {})
 
 	if pipeline == "new":
 		camera_filter_settings = RUN_BATCH_CONFIG["new_approach"]["filter_settings_by_camera"][camera]

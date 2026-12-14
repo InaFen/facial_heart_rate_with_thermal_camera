@@ -38,7 +38,6 @@ from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground
 	detect_peaks_in_signal,
 	mean_hr_from_peak_times,
 )
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_random_baseline import run_random_baseline
 from src.hr_detection_approaches.shared.config import Config
 from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
 from src.hr_detection_approaches.new_approach.utils.utils_subroi_data import maybe_split_single_roi_and_save_overlay
@@ -57,8 +56,6 @@ PLOTS_SAVE_DIR = os.environ.get("YANG_PLOTS_SAVE_DIR") or str(
 # Get configurations
 configs = Config.from_yaml(CONFIGS_PATH)
 
-RUN_RANDOM_PARALLEL = YANG_SETTINGS["run_random_parallel"]
-RANDOM_SEED = YANG_SETTINGS["random_seed"]
 WATER_EXPERIMENT = RUN_BATCH_CONFIG["batch"]["water_experiment"]
 
 
@@ -89,8 +86,6 @@ if threshold_value is None:
 	raise RuntimeError("YANG_THRESHOLD_VALUE was not supplied by scripts/run_batch.py.")
 THRESHOLD_VALUE = _parse_threshold(threshold_value)
 print("Yang parameters loaded for this run:")
-print(f"RUN_RANDOM_PARALLEL: {RUN_RANDOM_PARALLEL}")
-print(f"RANDOM_SEED: {RANDOM_SEED}")
 print(f"APPLY_TRACKER_LANDMARK_DETECTION: {APPLY_TRACKER_LANDMARK_DETECTION}")
 print(f"THRESHOLD_VALUE: {THRESHOLD_VALUE}")
 print(f"PLOTS_SAVE_DIR: {PLOTS_SAVE_DIR}")
@@ -201,18 +196,6 @@ denoised_signal_all_rois = denoise_via_laplacian(Y=signal_all_rois_without_nans,
 #plot_flattened_signal_each_roi(signal_flattened=denoised_signal_all_rois, block_features= signal_each_roi_seperate, roi_names=roi_names, title_info="After denoising")
 plot_original_vs_denoised(signal_flattened_orig=signal_all_rois_without_nans, signal_flattened_denoised=denoised_signal_all_rois, block_features= signal_each_roi_seperate, roi_names=roi_names, title_info="Original vs Denoised Signals per ROI", save_path=PLOTS_SAVE_DIR)
 
-random_selected_pca_component = None
-if RUN_RANDOM_PARALLEL:
-		random_selected_pca_component = run_random_baseline(
-		signal_all_rois_without_nans=signal_all_rois_without_nans,
-		signal_each_roi_seperate=signal_each_roi_seperate,
-		roi_names=roi_names,
-		laplacian=laplacian,
-		fps=configs.fps,
-			plot_steps=bool(configs.plot_steps),
-		random_seed=RANDOM_SEED,
-	)
-
 # Bandpass filter--------------------------------------------------------------
 denoised_signal_each_roi_seperate = transform_flatten_signal_to_original_shape(block_features=signal_each_roi_seperate, flattened_signal=denoised_signal_all_rois)
 #plot_denoised_signal_unflat(denoised_signal_unflat=denoised_signal_each_roi_seperate, roi_names=roi_names)
@@ -228,11 +211,6 @@ plot_principal_components_in_seperate_plots(principal_components=prinicpal_compo
 # Find most periodic component
 selected_pca_component = find_most_periodic_pca_component(principal_components=prinicpal_components)
 
-if random_selected_pca_component is not None:
-	selected_scale = float(np.std(selected_pca_component))
-	random_selected_scale = float(np.std(random_selected_pca_component))
-	if random_selected_scale > 0:
-		random_selected_pca_component = random_selected_pca_component * (selected_scale / random_selected_scale)
 plot_chosen_component(chosen_component=selected_pca_component, fps=configs.fps, save_path=PLOTS_SAVE_DIR)
 if WATER_EXPERIMENT:
 	# Reuse the high-temperature time spans saved by the new-approach water experiment
@@ -298,28 +276,6 @@ if configs.timespan_signal_to_look_at is not None:
 	plt.figure(figsize=(10, 5))
 	signal_line, = plt.plot(signal_time, selected_pca_component, label="Selected PCA component")
 	ground_truth_line, = plt.plot(ground_truth_time, ground_truth_segment, label="Ground truth", alpha=0.7)
-	if bool(configs.plot_steps) and random_selected_pca_component is not None:
-		random_time = np.arange(len(random_selected_pca_component)) / configs.fps + start_time
-		random_line, = plt.plot(random_time, random_selected_pca_component, label="Random pipeline component", alpha=0.7)
-		min_distance_random = int(0.3 * configs.fps)
-		random_peaks, _ = find_peaks(
-			random_selected_pca_component,
-			distance=max(1, min_distance_random),
-		)
-		random_peak_times = random_time[random_peaks]
-		plt.scatter(
-			random_peak_times,
-			random_selected_pca_component[random_peaks],
-			label="_nolegend_",
-			s=25,
-			color=random_line.get_color(),
-		)
-
-		random_hr_mean = mean_hr_from_peak_times(random_peak_times)
-		if random_hr_mean is not None:
-			print(f"Random mean HR in timespan: {random_hr_mean:.2f} bpm")
-		else:
-			print("Random mean HR in timespan: insufficient peaks")
 	plt.scatter(
 		signal_peak_times,
 		selected_pca_component[signal_peaks],

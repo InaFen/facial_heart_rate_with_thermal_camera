@@ -91,8 +91,6 @@ pipelines:
         bandpass_highcut: 1.667
         bandpass_order: 2
     settings:
-      run_random_parallel: false
-      random_seed: 42
       subroi_grid_rows_by_roi:
         forehead: 3
         left_forehead: 2
@@ -125,10 +123,7 @@ pipelines:
         manual_rectangle_forehead: 2
         roi_signal_water: 2
   new:
-    template_config_data:
-      processing: {}
     settings:
-      gaussian_sigma: null
       subroi_grid_rows: 2
       hr_band: [0.92, 3.0]
       consider_peak_clarity_in_selection: true

@@ -490,7 +490,6 @@
       "type": "object",
       "description": "Base per-recording config. The batch runner generates recording-specific paths and timing values.",
       "additionalProperties": false,
-      "required": ["processing"],
       "properties": {
         "processing": {
           "type": "object",
@@ -525,6 +524,7 @@
           "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing.",
           "allOf": [
             {
+              "required": ["processing"],
               "properties": {
                 "processing": {
                   "required": ["bandpass_lowcut", "bandpass_highcut", "bandpass_order"]
@@ -537,20 +537,8 @@
           "type": "object",
           "description": "Yang-specific algorithm and output settings.",
           "additionalProperties": false,
-          "required": [
-            "run_random_parallel",
-            "random_seed",
-            "subroi_grid_rows_by_roi"
-          ],
+          "required": ["subroi_grid_rows_by_roi"],
           "properties": {
-            "run_random_parallel": {
-              "type": "boolean",
-              "description": "Run the random-baseline comparison alongside the Yang pipeline."
-            },
-            "random_seed": {
-              "type": "integer",
-              "description": "Seed for reproducible random-baseline generation."
-            },
             "subroi_grid_rows_by_roi": {
               "$ref": "#/$defs/subroiGridRows",
               "description": "Sub-ROI grid row count for each ROI."
@@ -569,6 +557,7 @@
           "description": "Base configuration copied for each recording; the runner supplies recording-specific paths and timing.",
           "allOf": [
             {
+              "required": ["processing"],
               "properties": {
                 "processing": {
                   "required": ["bandpass_lowcut", "bandpass_highcut", "bandpass_order"]
@@ -630,19 +619,15 @@
     },
     "newPipeline": {
       "type": "object",
+      "description": "New-pipeline settings; recording-specific configuration is assembled by the batch runner.",
       "additionalProperties": false,
-      "required": ["template_config_data", "settings"],
+      "required": ["settings"],
       "properties": {
-        "template_config_data": {
-          "$ref": "#/$defs/pipelineTemplate",
-          "description": "Base configuration copied for each recording; the runner supplies recording-specific paths, timing, and bandpass fields from the selected camera's new_approach.filter_settings_by_camera values."
-        },
         "settings": {
           "type": "object",
           "description": "New-pipeline algorithm and output settings.",
           "additionalProperties": false,
           "required": [
-            "gaussian_sigma",
             "subroi_grid_rows",
             "hr_band",
             "consider_peak_clarity_in_selection",
@@ -652,11 +637,6 @@
             "water_experiment_raw_threshold"
           ],
           "properties": {
-            "gaussian_sigma": {
-              "type": ["number", "null"],
-              "minimum": 0,
-              "description": "Gaussian smoothing sigma; null leaves sigma at the pipeline's default."
-            },
             "subroi_grid_rows": {
               "type": "integer",
               "minimum": 1,
