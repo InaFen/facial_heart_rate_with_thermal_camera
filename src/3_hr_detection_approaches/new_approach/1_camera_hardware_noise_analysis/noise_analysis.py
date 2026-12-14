@@ -41,21 +41,17 @@ import numpy as np
 from scipy import stats, signal
 from scipy.ndimage import gaussian_filter
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+project_root = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(project_root))
+
 try:
 	from .cameras_pipelines.data_extraction_mwir import extract_thermal_data
 except ImportError:  # pragma: no cover - allows running the file directly
 	from src.cameras_pipelines.data_extraction_mwir import extract_thermal_data
 
-try:
-	from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-	from src.video_processing_methods.gray_file_methods import read_lepton35_gray
-except ImportError:  # pragma: no cover - allows running the file directly
-	import sys
-	# Add project root (parent of `src`) so `import src...` works when running file directly
-	project_root = Path(__file__).resolve().parents[1]
-	sys.path.insert(0, str(project_root))
-	from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-	from src.video_processing_methods.gray_file_methods import read_lepton35_gray
+from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from src.video_processing_methods.gray_file_methods import read_lepton35_gray
 
 
 # Directory where analysis plots and the run log are written.

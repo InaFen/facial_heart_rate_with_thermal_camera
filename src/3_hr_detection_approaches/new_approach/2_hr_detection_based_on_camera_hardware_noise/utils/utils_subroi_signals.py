@@ -12,7 +12,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import welch, find_peaks
 
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import (
+from reimplementations.yang_et_al.utils.utils_post_processing import (
     apply_butterworth_bandpass_filter,
 )
 

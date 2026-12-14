@@ -11,14 +11,19 @@ Usage:
 
 import os
 import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 PROJECT_ROOT = "path/to/project/root"  # Replace with actual project root path
 sys.path.insert(0, PROJECT_ROOT)
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[2] / "3_hr_detection_approaches"),
+)
 
-from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 
 
 

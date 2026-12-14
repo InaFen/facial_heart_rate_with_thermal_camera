@@ -8,12 +8,9 @@ import numpy as np
 
 from utils.signal_metrics import compute_metrics_with_optional_bland_altman
 
-try:
-    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import detect_peaks_in_signal
-except ModuleNotFoundError:  # Running the metric modules directly.
-    project_root = Path(__file__).resolve().parents[3]
-    sys.path.insert(0, str(project_root))
-    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import detect_peaks_in_signal
+APPROACHES_ROOT = Path(__file__).resolve().parents[3] / "3_hr_detection_approaches"
+sys.path.insert(0, str(APPROACHES_ROOT))
+from reimplementations.yang_et_al.utils.utils_ground_truth import detect_peaks_in_signal
 
 # Default scipy peak detector parameters for ECG ground truth.
 PEAK_DISTANCE_GT = 0.5

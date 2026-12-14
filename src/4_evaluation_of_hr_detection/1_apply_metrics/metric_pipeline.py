@@ -31,22 +31,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-try:
-    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
-        load_ground_truth_signal,
-        get_ground_truth_segment,
-        detect_peaks_in_signal,
-        mean_hr_from_peak_times,
-    )
-except ModuleNotFoundError:  # pragma: no cover - allows running the file directly
-    project_root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(project_root))
-    from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
-        load_ground_truth_signal,
-        get_ground_truth_segment,
-        detect_peaks_in_signal,
-        mean_hr_from_peak_times,
-    )
+APPROACHES_ROOT = Path(__file__).resolve().parents[2] / "3_hr_detection_approaches"
+sys.path.insert(0, str(APPROACHES_ROOT))
+from reimplementations.yang_et_al.utils.utils_ground_truth import (
+    load_ground_truth_signal,
+    get_ground_truth_segment,
+    detect_peaks_in_signal,
+    mean_hr_from_peak_times,
+)
 from utils.f1_score_functions import compute_distance_based_f1_score, plot_distance_based_peak_matching
 from utils.csv_helpers import _rewrite_csv_with_canonical_header, _select_files_by_existing_entries, append_metrics_summary_row
 from utils.batch_filters import (

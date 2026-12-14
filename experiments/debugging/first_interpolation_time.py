@@ -6,8 +6,9 @@ from pathlib import Path
 
 project_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(project_root))
+sys.path.insert(0, str(project_root / "src" / "3_hr_detection_approaches"))
 
-from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
 
 
 def load_fps_from_config(config_path: Path) -> float | None:

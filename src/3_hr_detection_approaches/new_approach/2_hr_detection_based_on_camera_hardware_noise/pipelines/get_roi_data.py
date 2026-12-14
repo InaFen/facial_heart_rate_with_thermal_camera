@@ -12,8 +12,8 @@ Usage:
 import os
 import cv2
 import numpy as np
-from src.hr_detection_approaches.shared.config import Config
-from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
+from shared.config import Config
+from new_approach.utils.utils_landmark_detection import (
     apply_facemesh_to_thermal_video,
     apply_roi_masks_to_video,
     plot_roi_mean_signals,
@@ -29,18 +29,18 @@ from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection imp
     write_roi_tracked_video_from_gray_frames,
     split_manual_roi_into_subrois
 )
-from src.hr_detection_approaches.reimplementations.nair_et_al.utils.utils_landmark_detection import (
+from reimplementations.nair_et_al.utils.utils_landmark_detection import (
     apply_dlib_to_thermal_video,
 )
-from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-from src.hr_detection_approaches.new_approach.utils.utils_roi import (
+from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from new_approach.utils.utils_roi import (
     apply_roi_masks_to_npy_frames,
     get_roi_landmarks_options,
     is_forehead_roi,
     select_roi_landmarks,
     write_roi_tracked_video_from_npy_frames,
 )
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_face_tracking import track_face
+from reimplementations.yang_et_al.utils.utils_face_tracking import track_face
 
 
 def get_roi_data_pipeline(configs: Config, roi_detection_method: str = 'facemesh', extract_from_video_instead_of_gray_files: bool = False) -> tuple:

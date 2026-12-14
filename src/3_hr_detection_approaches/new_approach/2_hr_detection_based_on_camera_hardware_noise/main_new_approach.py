@@ -28,8 +28,9 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 import yaml
 
-project_root = Path(__file__).resolve().parents[3]
+project_root = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(project_root))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 RUN_BATCH_CONFIG_PATH = project_root / "scripts" / "run_batch_config.yaml"
 with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
@@ -44,22 +45,22 @@ CAMERA_FILTER_SETTINGS = NEW_APPROACH_SETTINGS["filter_settings_by_camera"].get(
 if CAMERA_FILTER_SETTINGS is None:
     raise ValueError(f"No new-approach filter settings configured for camera {CAMERA_NAME!r}.")
 
-from src.hr_detection_approaches.shared.config import Config
-from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
-from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
+from shared.config import Config
+from new_approach.pipelines.get_roi_data import get_roi_data_pipeline
+from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+from new_approach.utils.utils_landmark_detection import (
     _asc_to_kelvin_x100,
     _parse_asc_file,
     load_gray_frame,
 )
-from src.hr_detection_approaches.new_approach.utils.utils_subroi_signals import (
+from new_approach.utils.utils_subroi_signals import (
     bandpass_subroi_means,
     compute_subroi_means,
     plot_subroi_means,
     plot_subroi_psds,
     select_best_subroi,
 )
-from src.hr_detection_approaches.new_approach.utils.utils_subroi_visualization import (
+from new_approach.utils.utils_subroi_visualization import (
     compute_subroi_location_info,
     plot_subroi_signals_before_after_bandpass,
     save_first_frame_of_video,
@@ -68,12 +69,12 @@ from src.hr_detection_approaches.new_approach.utils.utils_subroi_visualization i
     save_subroi_overlay_with_highlight,
     write_subrois_video,
 )
-from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import (
+from new_approach.utils.utils_water_experiment import (
     compute_high_temp_bands,
     save_water_timestamps,
     shade_high_temp_bands,
 )
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
+from reimplementations.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,
 	get_ground_truth_segment
 )

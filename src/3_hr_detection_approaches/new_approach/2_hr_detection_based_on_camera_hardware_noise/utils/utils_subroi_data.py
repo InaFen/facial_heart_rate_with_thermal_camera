@@ -15,7 +15,7 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.hr_detection_approaches.new_approach.utils.utils_subroi_visualization import (
+from new_approach.utils.utils_subroi_visualization import (
     write_subrois_video,
 )
 
@@ -122,8 +122,8 @@ def load_overlay_source_frames(configs, src_start_frame: int, src_end_frame: int
     restricted to ``[src_start_frame, src_end_frame)``. Imports the gray/asc
     helpers lazily to avoid import cycles.
     """
-    from src.hr_detection_approaches.new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
-    from src.hr_detection_approaches.new_approach.utils.utils_landmark_detection import (
+    from new_approach.utils.utils_gray_files import sort_grayfiles_with_interpolations
+    from new_approach.utils.utils_landmark_detection import (
         _asc_to_kelvin_x100,
         _parse_asc_file,
         load_gray_frame,

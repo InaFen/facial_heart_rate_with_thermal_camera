@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 import yaml
 
-from src.hr_detection_approaches.shared.config import Config
+from shared.config import Config
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[5]

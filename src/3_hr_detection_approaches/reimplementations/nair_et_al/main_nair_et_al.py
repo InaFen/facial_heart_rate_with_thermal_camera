@@ -25,23 +25,24 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(0, str(PROJECT_ROOT / "src" / "3_hr_detection_approaches"))
 
 RUN_BATCH_CONFIG_PATH = PROJECT_ROOT / "scripts" / "run_batch_config.yaml"
 with RUN_BATCH_CONFIG_PATH.open("r", encoding="utf-8") as handle:
     RUN_BATCH_CONFIG = yaml.safe_load(handle)
 NAIR_SETTINGS = RUN_BATCH_CONFIG["pipelines"]["nair"]["settings"]
 
-from src.hr_detection_approaches.reimplementations.nair_et_al.utils.utils_hr_detection import generate_ppg_signal, extract_curve
-from src.hr_detection_approaches.shared.config import Config
-from src.hr_detection_approaches.new_approach.pipelines.get_roi_data import get_roi_data_pipeline
-from src.hr_detection_approaches.new_approach.utils.utils_subroi_data import maybe_split_single_roi_and_save_overlay
-from src.hr_detection_approaches.new_approach.utils.utils_water_experiment import (
+from reimplementations.nair_et_al.utils.utils_hr_detection import generate_ppg_signal, extract_curve
+from shared.config import Config
+from new_approach.pipelines.get_roi_data import get_roi_data_pipeline
+from new_approach.utils.utils_subroi_data import maybe_split_single_roi_and_save_overlay
+from new_approach.utils.utils_water_experiment import (
 	load_high_temp_bands,
 	shade_high_temp_bands,
 	get_water_timestamps_path,
 )
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
-from src.hr_detection_approaches.reimplementations.yang_et_al.utils.utils_ground_truth import (
+from reimplementations.yang_et_al.utils.utils_post_processing import apply_butterworth_bandpass_filter
+from reimplementations.yang_et_al.utils.utils_ground_truth import (
 	load_ground_truth_signal,
 	get_ground_truth_segment
 )
@@ -108,7 +109,7 @@ if not manual_roi_enabled:
     # ROI landmark definitions live in the shared file
     # `scripts/roi_landmarks_options.yaml` (merged with any inline
     # configs.roi_landmarks_options). Verify the requested ROIs resolve.
-    from src.hr_detection_approaches.new_approach.utils.utils_roi import (
+    from new_approach.utils.utils_roi import (
         get_roi_landmarks_options,
         select_roi_landmarks,
     )
